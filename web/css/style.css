@@ -1278,6 +1278,91 @@ textarea:focus-visible {
   color: #fff;
 }
 
+.btn-danger {
+  background: var(--status-danger-bg);
+  border-color: rgba(224, 51, 74, .35);
+  color: var(--status-danger);
+}
+
+.btn-danger:hover {
+  background: var(--status-danger);
+  border-color: var(--status-danger);
+  color: #fff;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Manajemen akun (admin) */
+.account-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.account-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.76rem;
+}
+
+.account-table th,
+.account-table td {
+  padding: 0.5rem 0.4rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border-color);
+  vertical-align: middle;
+}
+
+.account-table th {
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.account-table td .btn-sm {
+  margin: 1px 2px 1px 0;
+}
+
+.account-pill {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: var(--status-safe-bg);
+  color: var(--status-safe);
+  white-space: nowrap;
+}
+
+.account-pill.pending {
+  background: #fff3d6;
+  color: #a56a00;
+}
+
+.account-list-wrap {
+  max-height: 320px;
+  overflow: auto;
+  margin-top: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 0.35rem 0.65rem;
+}
+
+.account-message {
+  min-height: 1.1rem;
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--status-danger);
+}
+
+@media (max-width: 600px) {
+  .account-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .btn-success {
   background: var(--status-safe-bg);
   color: var(--status-safe);

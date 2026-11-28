@@ -43,6 +43,9 @@ class AuthSettings:
     sia_retry_seconds: float = 30.0
     # Mode AUTH_PROVIDER=firestore: koleksi Firestore project Safety AI sendiri.
     auth_firestore_collection: str = "auth_accounts"
+    # Registrasi mandiri selalu membuat peran guru. Akun baru menunggu
+    # verifikasi admin sebelum bisa login bila nilai ini true.
+    require_verification: bool = True
 
     @classmethod
     def from_env(cls, environ: Optional[Mapping[str, str]] = None) -> "AuthSettings":
@@ -133,4 +136,5 @@ class AuthSettings:
             auth_firestore_collection=(
                 get("AUTH_FIRESTORE_COLLECTION", "auth_accounts") or "auth_accounts"
             ),
+            require_verification=get("AUTH_REQUIRE_VERIFICATION", "true").lower() not in _FALSE,
         )

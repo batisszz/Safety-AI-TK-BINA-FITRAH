@@ -225,6 +225,43 @@
       text-align: center;
     }
 
+    .login-success {
+      display: none;
+      margin: 0 0 16px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: var(--status-safe-bg, #e9f8f1);
+      border: 1px solid rgba(18, 163, 111, .3);
+      color: #0d7a52;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .login-success.show {
+      display: block;
+    }
+
+    .login-switch {
+      margin: 18px 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .login-switch button {
+      border: 0;
+      background: transparent;
+      color: var(--primary);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
     @media (max-width: 820px) {
       .login-shell {
         grid-template-columns: 1fr;
@@ -275,35 +312,79 @@
       <p style="font-size:12px;color:rgba(255,255,255,.6)">Sistem Informasi TK Bina Fitrah · Safety AI</p>
     </section>
 
-    <section class="login-panel">
-      <h2>Masuk ke Dashboard</h2>
-      <p class="login-subtitle">Gunakan akun SIA sekolah Anda (admin atau guru).</p>
+    <section class="login-panel" id="login-panel">
+      <div id="login-view">
+        <h2>Masuk ke Dashboard</h2>
+        <p class="login-subtitle">Gunakan akun Safety AI Anda (admin atau guru).</p>
 
-      <div class="login-error" id="login-error" role="alert"></div>
+        <div class="login-error" id="login-error" role="alert"></div>
 
-      <form id="login-form" autocomplete="on">
-        <div class="login-field">
-          <label for="login-identifier">Email atau Username</label>
-          <div class="login-input-wrap">
-            <input class="login-input" id="login-identifier" name="identifier" type="text"
-              placeholder="admin@gmail.com" autocomplete="username" required autofocus>
+        <form id="login-form" autocomplete="on">
+          <div class="login-field">
+            <label for="login-identifier">Email atau Username</label>
+            <div class="login-input-wrap">
+              <input class="login-input" id="login-identifier" name="identifier" type="text"
+                placeholder="admin@safetyai.local" autocomplete="username" required autofocus>
+            </div>
           </div>
-        </div>
-        <div class="login-field">
-          <label for="login-password">Kata Sandi</label>
-          <div class="login-input-wrap">
-            <input class="login-input" id="login-password" name="password" type="password"
-              placeholder="Masukkan kata sandi" autocomplete="current-password" required>
-            <button class="login-eye" id="login-toggle-password" type="button" aria-label="Tampilkan kata sandi">👁</button>
+          <div class="login-field">
+            <label for="login-password">Kata Sandi</label>
+            <div class="login-input-wrap">
+              <input class="login-input" id="login-password" name="password" type="password"
+                placeholder="Masukkan kata sandi" autocomplete="current-password" required>
+              <button class="login-eye" id="login-toggle-password" type="button" aria-label="Tampilkan kata sandi">👁</button>
+            </div>
           </div>
-        </div>
-        <button class="login-submit" id="login-submit" type="submit">Masuk</button>
-      </form>
+          <button class="login-submit" id="login-submit" type="submit">Masuk</button>
+        </form>
 
-      <p class="login-note">
-        Akses hanya untuk peran <b>admin</b> dan <b>guru</b>.<br>
-        Sesi memakai cookie HttpOnly yang sama dengan sistem SIA.
-      </p>
+        <p class="login-switch" id="show-register">
+          Belum punya akun? <button type="button" id="btn-show-register">Daftar sebagai Guru</button>
+        </p>
+
+        <p class="login-note">
+          Akses hanya untuk peran <b>admin</b> dan <b>guru</b>.<br>
+          Guru baru harus diverifikasi admin sebelum bisa masuk.
+        </p>
+      </div>
+
+      <div id="register-view" hidden>
+        <h2>Daftar sebagai Guru</h2>
+        <p class="login-subtitle">Akun guru baru menunggu verifikasi administrator sekolah.</p>
+
+        <div class="login-error" id="register-error" role="alert"></div>
+        <div class="login-success" id="register-success" role="status"></div>
+
+        <form id="register-form" autocomplete="on">
+          <div class="login-field">
+            <label for="register-name">Nama Lengkap</label>
+            <div class="login-input-wrap">
+              <input class="login-input" id="register-name" name="name" type="text"
+                placeholder="Nama Guru" autocomplete="name" required>
+            </div>
+          </div>
+          <div class="login-field">
+            <label for="register-email">Email</label>
+            <div class="login-input-wrap">
+              <input class="login-input" id="register-email" name="email" type="email"
+                placeholder="guru@sekolah.id" autocomplete="email" required>
+            </div>
+          </div>
+          <div class="login-field">
+            <label for="register-password">Kata Sandi (minimal 6 karakter)</label>
+            <div class="login-input-wrap">
+              <input class="login-input" id="register-password" name="password" type="password"
+                placeholder="Buat kata sandi" autocomplete="new-password" required minlength="6">
+              <button class="login-eye" id="register-toggle-password" type="button" aria-label="Tampilkan kata sandi">👁</button>
+            </div>
+          </div>
+          <button class="login-submit" id="register-submit" type="submit">Kirim Pendaftaran</button>
+        </form>
+
+        <p class="login-switch" id="show-login">
+          Sudah punya akun? <button type="button" id="btn-show-login">Kembali ke Masuk</button>
+        </p>
+      </div>
     </section>
   </main>
 

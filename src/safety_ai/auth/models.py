@@ -21,10 +21,12 @@ class AuthUser:
     name: str
     role: str
     source: str = "sia"
+    is_verified: bool = True
 
     def __post_init__(self) -> None:
         # Role selalu dinormalisasi agar ``Admin``/``ADMIN`` == ``admin``.
         object.__setattr__(self, "role", normalize_role(self.role))
+        object.__setattr__(self, "is_verified", bool(self.is_verified))
 
     @property
     def is_admin(self) -> bool:
@@ -41,6 +43,7 @@ class AuthUser:
             "name": self.name,
             "role": self.role,
             "source": self.source,
+            "is_verified": self.is_verified,
         }
 
     @classmethod
@@ -51,6 +54,7 @@ class AuthUser:
             name=str(data.get("name") or data.get("display_name") or data.get("nama") or data.get("email") or ""),
             role=str(data.get("role") or ""),
             source=str(data.get("source") or "sia"),
+            is_verified=bool(data.get("is_verified", True)),
         )
 
 

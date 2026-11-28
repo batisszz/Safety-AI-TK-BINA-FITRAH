@@ -113,7 +113,7 @@ Lihat `docs/INTEGRATION.md`: kontrak event JSON, endpoint penerima contoh (Node.
 
 Riwayat `safety_alerts` dapat disimpan di Firebase (Firestore dan/atau Realtime Database) lewat Admin SDK; prosedur backfill event JSONL lama dan konfigurasi kredensial ada di `docs/FIREBASE_MIGRATION.md`. Tanpa Firebase, server tetap memakai `AlertStore` in-memory.
 
-Dashboard dilindungi login (peran `admin` dan `guru`) memakai cookie HttpOnly; SSE, stream kamera, dan seluruh API ikut terlindungi. **Sekarang aktif `AUTH_PROVIDER=firestore`**: seluruh akun Safety AI tersimpan di Firestore project `safety-ai-tkbf`, koleksi `auth_accounts` — tanpa SQLite dan tanpa backend SIA. Buat akun pertama dengan `python tools/create_admin.py --email admin@sekolah.id`. Mode SIA (API/Firestore/JWT) tetap tersedia setelah SIA di-deploy; lihat `docs/AUTH_SIA_SSO.md` dan `docs/AUTH_SHARED_DATABASE.md`.
+Dashboard dilindungi login (peran `admin` dan `guru`) memakai cookie HttpOnly; SSE, stream kamera, dan seluruh API ikut terlindungi. **Sekarang aktif `AUTH_PROVIDER=firestore`**: seluruh akun Safety AI tersimpan di Firestore project `safety-ai-tkbf`, koleksi `auth_accounts` — tanpa SQLite dan tanpa backend SIA. Buat akun admin pertama dengan `python tools/create_admin.py --email admin@sekolah.id`. Halaman `/login` punya tombol **Daftar sebagai Guru**: akun guru baru menunggu verifikasi admin, lalu admin mengelolanya lewat menu **Manajemen Akun** di dashboard. Mode SIA (API/Firestore/JWT) tetap tersedia setelah SIA di-deploy; lihat `docs/AUTH_SIA_SSO.md` dan `docs/AUTH_SHARED_DATABASE.md`.
 
 ## Privasi
 

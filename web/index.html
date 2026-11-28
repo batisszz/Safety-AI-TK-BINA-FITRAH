@@ -127,6 +127,7 @@
           <button class="menu-item" type="button" onclick="triggerSimulationAlert('zone_breach')">⚡ Uji Alert
             Zona</button>
           <button class="menu-item" type="button" onclick="openSettingsModal()">⚙️ Pengaturan API URL</button>
+          <button class="menu-item" id="btn-manage-accounts" type="button" hidden>👥 Manajemen Akun</button>
           <button class="menu-item" id="btn-logout" type="button">🚪 Keluar</button>
         </div>
       </div>
@@ -548,12 +549,72 @@
     </div>
   </div>
 
+  <!-- ===================== MODAL MANAJEMEN AKUN (ADMIN) ===================== -->
+  <div class="modal-backdrop" id="modal-accounts">
+    <div class="modal-box" style="max-width: 760px;">
+      <div class="modal-header">
+        <h3>Manajemen Akun Safety AI</h3>
+        <button class="modal-close" onclick="closeAccountsModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="admin-account-form">
+          <div class="account-form-grid">
+            <div class="form-group">
+              <label for="admin-name">Nama Lengkap</label>
+              <input type="text" id="admin-name" class="form-control" placeholder="Nama pengguna" required>
+            </div>
+            <div class="form-group">
+              <label for="admin-email">Email</label>
+              <input type="email" id="admin-email" class="form-control" placeholder="guru@sekolah.id" required>
+            </div>
+            <div class="form-group">
+              <label for="admin-password">Kata Sandi (minimal 6 karakter)</label>
+              <input type="password" id="admin-password" class="form-control" placeholder="Kata sandi" minlength="6" required>
+            </div>
+            <div class="form-group">
+              <label for="admin-role">Peran</label>
+              <select id="admin-role" class="form-control">
+                <option value="guru" selected>Guru</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn-sm btn-primary" id="admin-create-btn" type="submit">+ Tambah Akun</button>
+        </form>
+
+        <div class="account-message" id="account-message"></div>
+
+        <div class="account-list-wrap">
+          <table class="account-table">
+            <thead>
+              <tr>
+                <th>Nama</th>
+                <th>Email</th>
+                <th>Peran</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="accounts-tbody">
+              <tr><td colspan="5">Memuat akun...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-sm" onclick="loadAccounts()">Muat Ulang</button>
+        <button class="btn-sm btn-primary" onclick="closeAccountsModal()">Selesai</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
   <script src="js/app.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/admin.js"></script>
 </body>
 
 </html>

@@ -26,13 +26,25 @@ class RegisterRequest(BaseModel):
     email: Optional[str] = Field(default=None, description="Alias untuk identifier")
     password: str = Field(..., description="Kata sandi minimal 6 karakter")
     name: str = Field(default="", description="Nama lengkap")
-    role: str = Field(default="guru", description="admin | guru (teacher)")
+    role: str = Field(default="guru", description="Diabaikan; registrasi publik selalu guru")
     username: Optional[str] = Field(default=None, description="Username opsional untuk SIA")
 
 
 class PasswordChangeRequest(BaseModel):
     old_password: str = Field(..., description="Kata sandi saat ini")
     new_password: str = Field(..., description="Kata sandi baru minimal 6 karakter")
+
+
+class AdminCreateRequest(BaseModel):
+    email: str = Field(..., description="Email akun yang dibuat admin")
+    password: str = Field(..., description="Kata sandi minimal 6 karakter")
+    name: str = Field(default="", description="Nama lengkap")
+    role: str = Field(default="guru", description="admin | guru")
+    username: Optional[str] = Field(default=None, description="Username opsional")
+
+
+class VerificationRequest(BaseModel):
+    verified: bool = Field(..., description="true = setujui, false = cabut verifikasi")
 
 
 def _provider() -> SiaAuthProvider:
@@ -98,12 +110,13 @@ async def me(request: Request, response: Response, user=Depends(current_user)):
     return {"authenticated": True, "user": user.to_dict()}
 
 
-@router.post("/api/auth/register", summary="Buat akun baru (lokal + sinkron ke SIA)")
+@router.post("/api/auth/register", summary="Registrasi mandiri guru (menunggu verifikasi admin)")
 async def register(payload: RegisterRequest, request: Request):
-    """Registrasi akun baru.
+    """Registrasi publik untuk peran **guru**.
 
-    Secara default hanya admin yang sudah login yang boleh memanggil endpoint
-    ini. Set ``AUTH_ALLOW_REGISTRATION=true`` untuk membuka registrasi mandiri.
+    Akun yang dibuat di sini selalu belum terverifikasi bila
+    ``AUTH_REQUIRE_VERIFICATION=true``, sehingga belum bisa login sampai admin
+    menyetujuinya. Peran ``admin`` tidak bisa dibuat lewat endpoint ini.
     """
     from .auth import _auth_settings
 
@@ -135,9 +148,59 @@ async def register(payload: RegisterRequest, request: Request):
         raise _http_error(exc) from exc
     return {
         "status": "success",
+        "message": (
+            "Akun guru dibuat. Silakan tunggu verifikasi dari administrator sekolah."
+            if not user.is_verified
+            else "Akun berhasil dibuat."
+        ),
         "user": user.to_dict(),
-        "auth": _provider().status(),
     }
+
+
+@router.post("/api/auth/admin/accounts", summary="Admin membuat akun admin/guru")
+async def admin_create_account(payload: AdminCreateRequest, user=Depends(current_user)):
+    _require_admin(user)
+    try:
+        created = await _provider().create_account(
+            identifier=payload.email,
+            password=payload.password,
+            name=payload.name,
+            role=payload.role,
+            username=payload.username,
+        )
+    except AuthError as exc:
+        raise _http_error(exc) from exc
+    return {"status": "success", "user": created.to_dict()}
+
+
+@router.post(
+    "/api/auth/admin/accounts/{uid}/verification",
+    summary="Admin menyetujui atau mencabut verifikasi akun",
+)
+async def admin_set_verification(
+    uid: str, payload: VerificationRequest, user=Depends(current_user)
+):
+    _require_admin(user)
+    try:
+        updated = await _provider().set_account_verified(uid, payload.verified)
+    except AuthError as exc:
+        raise _http_error(exc) from exc
+    return {"status": "success", "user": updated.to_dict()}
+
+
+@router.delete("/api/auth/admin/accounts/{uid}", summary="Admin menghapus akun")
+async def admin_delete_account(uid: str, user=Depends(current_user)):
+    _require_admin(user)
+    if uid == user.uid:
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Tidak dapat menghapus akun sendiri", "code": "SELF_DELETE"},
+        )
+    try:
+        await _provider().delete_account(uid)
+    except AuthError as exc:
+        raise _http_error(exc) from exc
+    return {"status": "success", "uid": uid}
 
 
 @router.post("/api/auth/password", summary="Ganti kata sandi (lokal + SIA)")

@@ -112,14 +112,18 @@ def _extract_user(data: Mapping[str, Any], source: str = "sia") -> AuthUser:
     user_doc = data.get("user") if isinstance(data.get("user"), Mapping) else data
     profile = data.get("profile") if isinstance(data.get("profile"), Mapping) else {}
     role = map_sia_role(user_doc.get("role"))
-    is_verified = user_doc.get("is_verified", user_doc.get("isVerified"))
+    raw_verified = user_doc.get("is_verified", user_doc.get("isVerified", True))
+    if isinstance(raw_verified, str):
+        is_verified = raw_verified.strip().lower() not in ("false", "0", "no", "")
+    else:
+        is_verified = bool(raw_verified)
     if role not in ("admin", "guru"):
         raise AuthError(
             "Akses dashboard hanya untuk peran admin dan guru",
             403,
             "ROLE_NOT_ALLOWED",
         )
-    if is_verified is False:
+    if not is_verified:
         raise AuthError(
             "Akun Anda belum diverifikasi oleh Administrator sekolah",
             403,
@@ -138,6 +142,7 @@ def _extract_user(data: Mapping[str, Any], source: str = "sia") -> AuthUser:
         name=str(full_name or email),
         role=role,
         source=source,
+        is_verified=is_verified,
     )
 
 
@@ -279,14 +284,55 @@ class SiaAuthProvider:
         role: str = "guru",
         username: Optional[str] = None,
     ) -> AuthUser:
-        """Buat akun baru di database Safety AI (Firestore atau SQLite).
+        """Registrasi mandiri: selalu guru dan menunggu verifikasi admin.
 
-        Pada mode SIA, akun juga ditulis balik ke Firestore SIA (arah
-        Safety AI -> SIA). Pada mode mandiri, akun hanya masuk database sendiri.
+        Argumen ``role`` diterima untuk kompatibilitas klien lama tetapi
+        diabaikan, supaya publik tidak bisa membuat akun ``admin``.
         """
+        return await self._create_account(
+            identifier=identifier,
+            password=password,
+            name=name,
+            role="guru",
+            username=username,
+            verified=not self.settings.require_verification,
+            public=True,
+        )
+
+    async def create_account(
+        self,
+        *,
+        identifier: str,
+        password: str,
+        name: str = "",
+        role: str = "guru",
+        username: Optional[str] = None,
+    ) -> AuthUser:
+        """Buat akun oleh admin: peran bisa dipilih dan langsung terverifikasi."""
+        return await self._create_account(
+            identifier=identifier,
+            password=password,
+            name=name,
+            role=role,
+            username=username,
+            verified=True,
+            public=False,
+        )
+
+    async def _create_account(
+        self,
+        *,
+        identifier: str,
+        password: str,
+        name: str,
+        role: str,
+        username: Optional[str],
+        verified: bool,
+        public: bool,
+    ) -> AuthUser:
         if self.store is None:
             raise AuthError(
-                "Database lokal Safety AI belum dikonfigurasi (AUTH_LOCAL_DB_PATH)",
+                "Database akun Safety AI belum dikonfigurasi",
                 503,
                 "LOCAL_DB_MISSING",
             )
@@ -298,6 +344,12 @@ class SiaAuthProvider:
         local_role = map_sia_role(role)
         if local_role not in self.settings.allowed_roles:
             raise AuthError("Peran harus admin atau guru", 400, "ROLE_NOT_ALLOWED")
+        if public and local_role != "guru":
+            raise AuthError(
+                "Registrasi mandiri hanya tersedia untuk peran guru",
+                403,
+                "ROLE_NOT_ALLOWED",
+            )
         if self.store.find_by_identifier(email):
             raise AuthError(
                 "Akun dengan email tersebut sudah ada di Safety AI",
@@ -325,11 +377,31 @@ class SiaAuthProvider:
             role=local_role,
             password_hash=password_hash,
             source="local",
-            is_verified=True,
+            is_verified=verified,
             username=username,
         )
         await self._sync_account(account)
         return account.to_auth_user()
+
+    async def set_account_verified(self, uid: str, verified: bool) -> AuthUser:
+        """Admin menyetujui atau membatalkan verifikasi akun guru."""
+        if self.store is None:
+            raise AuthError("Database akun belum tersedia", 503, "LOCAL_DB_MISSING")
+        account = self.store.find_by_uid(uid)
+        if account is None:
+            raise AuthError("Akun tidak ditemukan", 404, "ACCOUNT_NOT_FOUND")
+        self.store.set_verified(uid, verified)
+        updated = self.store.find_by_uid(uid) or account
+        await self._sync_account(updated)
+        return updated.to_auth_user()
+
+    async def delete_account(self, uid: str) -> None:
+        """Admin menghapus akun."""
+        if self.store is None:
+            raise AuthError("Database akun belum tersedia", 503, "LOCAL_DB_MISSING")
+        if self.store.find_by_uid(uid) is None:
+            raise AuthError("Akun tidak ditemukan", 404, "ACCOUNT_NOT_FOUND")
+        self.store.delete_account(uid)
 
     async def change_password(
         self,

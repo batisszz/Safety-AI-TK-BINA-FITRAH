@@ -34,7 +34,9 @@ Pilih lewat `AUTH_PROVIDER`:
 
 Akun Safety AI disimpan penuh di Firestore `safety-ai-tkbf`, koleksi
 `auth_accounts`. Tidak ada SQLite dan tidak ada panggilan ke SIA. Buat akun
-pertama dengan `python tools/create_admin.py --email ...`.
+admin pertama dengan `python tools/create_admin.py --email ...`. Guru mendaftar
+sendiri lewat halaman `/login`, lalu menunggu verifikasi admin di menu
+**Manajemen Akun**.
 
 ### `local` (opsional)
 

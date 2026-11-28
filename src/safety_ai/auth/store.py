@@ -86,6 +86,7 @@ class LocalAccount:
             name=self.name or self.email,
             role=self.role,
             source=self.source or "local",
+            is_verified=self.is_verified,
         )
 
     def to_public_dict(self) -> dict[str, Any]:
@@ -357,6 +358,19 @@ class LocalAccountStore:
                 "UPDATE accounts SET synced_at = ?, updated_at = ? WHERE uid = ?",
                 (now, now, str(uid)),
             )
+
+    def set_verified(self, uid: str, verified: bool) -> None:
+        """Setujui atau batalkan status terverifikasi sebuah akun."""
+        with self._lock, self._connection() as conn:
+            conn.execute(
+                "UPDATE accounts SET is_verified = ?, updated_at = ? WHERE uid = ?",
+                (int(bool(verified)), utcnow(), str(uid)),
+            )
+
+    def delete_account(self, uid: str) -> None:
+        """Hapus akun (dan antrean sinkronisasi yang terkait)."""
+        with self._lock, self._connection() as conn:
+            conn.execute("DELETE FROM accounts WHERE uid = ?", (str(uid),))
 
     def list_accounts(self, limit: int = 500) -> list[LocalAccount]:
         with self._lock, self._connection() as conn:

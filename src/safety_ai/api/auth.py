@@ -31,6 +31,33 @@ def _auth_error(detail: str, code: str, status_code: int = 401) -> HTTPException
     )
 
 
+def _refresh_user(user: AuthUser) -> AuthUser:
+    """Sinkronkan peran/verifikasi dari database akun ke sesi yang aktif.
+
+    Tanpa ini, admin yang mencabut verifikasi atau menghapus akun masih bisa
+    memakai cookie lama sampai masa berlakunya habis.
+    """
+    store = getattr(_provider, "store", None) if _provider is not None else None
+    if store is None:
+        return user
+    account = store.find_by_uid(user.uid) or store.find_by_email(user.email)
+    if account is None:
+        if user.source in ("local", "firestore"):
+            raise _auth_error("Akun tidak lagi tersedia", "ACCOUNT_NOT_FOUND")
+        return user  # Akun SSO murni: sumber kebenarannya ada di SIA.
+    refreshed = account.to_auth_user()
+    allowed = _auth_settings.allowed_roles if _auth_settings else frozenset({"admin", "guru"})
+    if not refreshed.is_verified:
+        raise _auth_error(
+            "Akun belum diverifikasi oleh administrator sekolah",
+            "ACCOUNT_NOT_VERIFIED",
+            403,
+        )
+    if refreshed.role not in allowed:
+        raise _auth_error("Peran tidak diizinkan", "ROLE_NOT_ALLOWED", 403)
+    return refreshed
+
+
 async def current_user(request: Request, response: Response) -> AuthUser:
     """Ambil pengguna dari sesi lokal, atau tukarkan cookie SIA (SSO)."""
     if _session is None or _auth_settings is None or _provider is None:
@@ -38,7 +65,7 @@ async def current_user(request: Request, response: Response) -> AuthUser:
 
     user = _session.read_token(request.cookies.get(_session.cookie_name))
     if user is not None:
-        return user
+        return _refresh_user(user)
 
     # SSO: tkbf_token dari website SIA dikirim otomatis bila origin sama-site.
     sia_token = request.cookies.get(_auth_settings.sia_cookie_name)
@@ -51,6 +78,7 @@ async def current_user(request: Request, response: Response) -> AuthUser:
         except AuthError:
             user = None
         if user is not None:
+            user = _refresh_user(user)
             _session.set_cookie(response, _session.create_token(user))
             return user
 

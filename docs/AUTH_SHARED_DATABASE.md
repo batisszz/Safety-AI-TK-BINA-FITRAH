@@ -19,7 +19,9 @@ FIREBASE_PROJECT_ID=safety-ai-tkbf
 GOOGLE_APPLICATION_CREDENTIALS=D:/Download/safety-ai-service-account.json
 AUTH_LOCAL_DB=false
 AUTH_SYNC_TO_SIA=false
-AUTH_ALLOW_REGISTRATION=false
+# Registrasi guru dari halaman login diizinkan, tapi perlu verifikasi admin.
+AUTH_ALLOW_REGISTRATION=true
+AUTH_REQUIRE_VERIFICATION=true
 ```
 
 Kredensial Firebase-nya **sama** dengan yang dipakai `safety_alerts`, jadi tidak
@@ -28,7 +30,7 @@ bukan `safety_alerts`).
 
 ### Membuat akun admin pertama
 
-Registrasi mandiri sengaja dimatikan. Buat akun lewat CLI:
+Registrasi publik **tidak bisa** membuat admin. Buat akun admin lewat CLI:
 
 ```powershell
 .venv\Scripts\python.exe tools/create_admin.py --email admin@sekolah.id --name "Admin Sekolah"
@@ -38,20 +40,38 @@ Registrasi mandiri sengaja dimatikan. Buat akun lewat CLI:
 Untuk mereset kata sandi akun yang sudah ada, tambahkan `--force`. Hasilnya
 langsung tersimpan di Firestore `auth_accounts` (hash PBKDF2 saja).
 
+### Alur guru baru
+
+1. Di halaman `/login`, klik **Daftar sebagai Guru**, isi nama/email/kata sandi.
+2. Akun tersimpan di `auth_accounts` dengan `role: "guru"` dan
+   `is_verified: false`. Percobaan login ditolak dengan kode
+   `ACCOUNT_NOT_VERIFIED` (HTTP 403).
+3. Admin login, buka menu **Manajemen Akun** di dropdown pengguna, lalu klik
+   **Verifikasi** pada baris akun tersebut.
+4. Guru bisa login. Admin juga bisa membatalkan verifikasi atau menghapus akun.
+   Peran/verifikasi dicek ulang dari Firestore pada setiap request, jadi cookie
+   lama langsung tidak berlaku setelah akun dicabut/dihapus.
+
+Menu manajemen akun hanya muncul untuk `role: admin`.
+
 ### endpoint yang dipakai
 
 | Endpoint | Fungsi |
 |---|---|
 | `POST /api/auth/login` | Login memakai email/username + kata sandi dari Firestore |
 | `POST /api/auth/logout` | Hapus cookie sesi |
-| `GET /api/auth/me` | Sesi saat ini |
+| `GET /api/auth/me` | Sesi saat ini (termasuk `is_verified`) |
+| `POST /api/auth/register` | Registrasi publik: **selalu guru**, menunggu verifikasi admin |
 | `POST /api/auth/password` | Ganti kata sandi (admin/pengguna login) |
+| `GET /api/auth/accounts` | Daftar akun tanpa hash (admin) |
+| `POST /api/auth/admin/accounts` | Admin membuat akun admin/guru yang langsung aktif |
+| `POST /api/auth/admin/accounts/{uid}/verification` | Admin menyetujui (`true`) atau mencabut (`false`) verifikasi |
+| `DELETE /api/auth/admin/accounts/{uid}` | Admin menghapus akun (akun sendiri tidak boleh) |
 | `GET /api/auth/status` | Status: `mode=firestore`, `backend=firestore`, jumlah akun |
-| `GET /api/auth/accounts` | Daftar akun tanpa hash |
 
-Endpoint `register`, `sync`, dan `import` memang ada, tetapi dalam mode
-`firestore` sinkronisasi SIA nonaktif (`sync_to_sia=false`) sehingga `sync` dan
-`import` akan melaporkan `enabled: false`. Itu normal.
+Endpoint `sync` dan `import` memang ada, tetapi dalam mode `firestore`
+sinkronisasi SIA nonaktif (`sync_to_sia=false`) sehingga keduanya melaporkan
+`enabled: false`. Itu normal.
 
 ## 1. Ringkasan (mode SIA, untuk nanti)
 

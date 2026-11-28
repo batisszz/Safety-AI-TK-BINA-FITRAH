@@ -302,6 +302,24 @@ class FirestoreAccountStore:
         except Exception as exc:
             raise FirestoreAuthError(f"Gagal menyimpan sia_uid {uid}: {exc}") from exc
 
+    def set_verified(self, uid: str, verified: bool) -> None:
+        """Setujui atau batalkan status terverifikasi sebuah akun."""
+        try:
+            self._ref(uid).set({"is_verified": bool(verified), "updated_at": utcnow()}, merge=True)
+        except FirestoreAuthError:
+            raise
+        except Exception as exc:
+            raise FirestoreAuthError(f"Gagal mengubah verifikasi {uid}: {exc}") from exc
+
+    def delete_account(self, uid: str) -> None:
+        """Hapus dokumen akun dari Firestore."""
+        try:
+            self._ref(uid).delete()
+        except FirestoreAuthError:
+            raise
+        except Exception as exc:
+            raise FirestoreAuthError(f"Gagal menghapus akun {uid}: {exc}") from exc
+
     # Firestore adalah sumber kebenaran, jadi tidak perlu outbox lokal.
     def queue_sync(self, operation: str, payload: dict[str, Any]) -> int:
         return 0

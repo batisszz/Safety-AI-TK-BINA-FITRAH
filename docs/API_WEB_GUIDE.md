@@ -61,10 +61,15 @@ API berjalan secara default pada port `8000`. CORS dibatasi pada `AUTH_ALLOWED_O
 
 | Endpoint | Method | Keterangan |
 |---|---|---|
-| `/login` | `GET` | Halaman masuk; pengguna tanpa sesi dialihkan ke sini |
-| `/api/auth/login` | `POST` | Login dengan email/username + kata sandi SIA, menetapkan cookie `sia_session` |
-| `/api/auth/me` | `GET` | Info sesi; menukar cookie SIA `tkbf_token` menjadi sesi dashboard (SSO) |
+| `/login` | `GET` | Halaman masuk + tombol **Daftar sebagai Guru** |
+| `/api/auth/login` | `POST` | Login dengan akun Safety AI, menetapkan cookie `sia_session` |
+| `/api/auth/me` | `GET` | Info sesi (termasuk `is_verified`); menukar cookie SIA bila mode SSO aktif |
 | `/api/auth/logout` | `POST` | Menghapus sesi dashboard |
+| `/api/auth/register` | `POST` | Registrasi publik: selalu `guru`, menunggu verifikasi admin |
+| `/api/auth/accounts` | `GET` | Daftar akun (admin) |
+| `/api/auth/admin/accounts` | `POST` | Admin membuat akun admin/guru yang langsung aktif |
+| `/api/auth/admin/accounts/{uid}/verification` | `POST` | Admin menyetujui/mencabut verifikasi (`{"verified": true/false}`) |
+| `/api/auth/admin/accounts/{uid}` | `DELETE` | Admin menghapus akun |
 
 Frontend memakai `fetch(..., { credentials: "include" })` dan `new EventSource(url, { withCredentials: true })` agar cookie ikut terkirim.
 

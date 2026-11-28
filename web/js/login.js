@@ -1,15 +1,19 @@
 /**
- * Halaman login dashboard Safety AI.
- * Memakai kredensial SIA yang sama dengan sistem informasi sekolah (shared auth).
+ * Halaman login dashboard Safety AI: masuk + registrasi mandiri guru.
+ * Akun guru baru menunggu verifikasi admin sebelum bisa login.
  */
 (function () {
   "use strict";
 
-  const form = document.getElementById("login-form");
-  const errorBox = document.getElementById("login-error");
-  const submitButton = document.getElementById("login-submit");
-  const passwordInput = document.getElementById("login-password");
-  const toggleButton = document.getElementById("login-toggle-password");
+  const loginForm = document.getElementById("login-form");
+  const registerForm = document.getElementById("register-form");
+  const loginView = document.getElementById("login-view");
+  const registerView = document.getElementById("register-view");
+  const loginError = document.getElementById("login-error");
+  const registerError = document.getElementById("register-error");
+  const registerSuccess = document.getElementById("register-success");
+  const loginSubmit = document.getElementById("login-submit");
+  const registerSubmit = document.getElementById("register-submit");
 
   function safeNext() {
     const value = new URLSearchParams(window.location.search).get("next") || "/";
@@ -17,17 +21,36 @@
     return value.startsWith("/") && !value.startsWith("//") ? value : "/";
   }
 
-  function showError(message) {
-    errorBox.textContent = message;
-    errorBox.classList.add("show");
+  function showError(box, message) {
+    box.textContent = message;
+    box.classList.add("show");
   }
 
-  function clearError() {
-    errorBox.textContent = "";
-    errorBox.classList.remove("show");
+  function clearError(box) {
+    box.textContent = "";
+    box.classList.remove("show");
   }
 
-  async function apiFetch(path, options) {
+  function clearSuccess() {
+    registerSuccess.textContent = "";
+    registerSuccess.classList.remove("show");
+  }
+
+  function switchView(name) {
+    const registering = name === "register";
+    loginView.hidden = registering;
+    registerView.hidden = !registering;
+    clearError(loginError);
+    clearError(registerError);
+    clearSuccess();
+    if (registering) {
+      document.getElementById("register-name").focus();
+    } else {
+      document.getElementById("login-identifier").focus();
+    }
+  }
+
+  function apiFetch(path, options) {
     return fetch(path, {
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -46,8 +69,7 @@
     }
   }
 
-  // Jika pengguna sudah login di SIA (cookie tkbf_token), /api/auth/me akan
-  // menukarnya menjadi sesi dashboard secara otomatis (SSO-like).
+  // Jika pengguna sudah memiliki sesi (atau cookie SIA), langsung masuk.
   async function tryExistingSession() {
     try {
       const response = await apiFetch("/api/auth/me", { method: "GET", headers: {} });
@@ -61,25 +83,36 @@
     return false;
   }
 
-  toggleButton.addEventListener("click", () => {
-    const visible = passwordInput.type === "text";
-    passwordInput.type = visible ? "password" : "text";
-    toggleButton.textContent = visible ? "👁" : "🙈";
-  });
+  function bindPasswordToggle(buttonId, inputId) {
+    const button = document.getElementById(buttonId);
+    const input = document.getElementById(inputId);
+    if (!button || !input) return;
+    button.addEventListener("click", () => {
+      const visible = input.type === "text";
+      input.type = visible ? "password" : "text";
+      button.textContent = visible ? "👁" : "🙈";
+    });
+  }
 
-  form.addEventListener("submit", async (event) => {
+  bindPasswordToggle("login-toggle-password", "login-password");
+  bindPasswordToggle("register-toggle-password", "register-password");
+
+  document.getElementById("btn-show-register").addEventListener("click", () => switchView("register"));
+  document.getElementById("btn-show-login").addEventListener("click", () => switchView("login"));
+
+  loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    clearError();
+    clearError(loginError);
 
     const identifier = document.getElementById("login-identifier").value.trim();
-    const password = passwordInput.value;
+    const password = document.getElementById("login-password").value;
     if (!identifier || !password) {
-      showError("Email/username dan kata sandi wajib diisi.");
+      showError(loginError, "Email/username dan kata sandi wajib diisi.");
       return;
     }
 
-    submitButton.disabled = true;
-    submitButton.textContent = "Memeriksa...";
+    loginSubmit.disabled = true;
+    loginSubmit.textContent = "Memeriksa...";
 
     try {
       const response = await apiFetch("/api/auth/login", {
@@ -87,15 +120,58 @@
         body: JSON.stringify({ identifier, password }),
       });
       if (!response.ok) {
-        showError(await errorMessage(response));
+        showError(loginError, await errorMessage(response));
         return;
       }
       window.location.replace(safeNext());
     } catch (e) {
-      showError("Tidak dapat menghubungi server. Periksa koneksi Anda.");
+      showError(loginError, "Tidak dapat menghubungi server. Periksa koneksi Anda.");
     } finally {
-      submitButton.disabled = false;
-      submitButton.textContent = "Masuk";
+      loginSubmit.disabled = false;
+      loginSubmit.textContent = "Masuk";
+    }
+  });
+
+  registerForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearError(registerError);
+    clearSuccess();
+
+    const name = document.getElementById("register-name").value.trim();
+    const email = document.getElementById("register-email").value.trim();
+    const password = document.getElementById("register-password").value;
+    if (!name || !email || !password) {
+      showError(registerError, "Nama, email, dan kata sandi wajib diisi.");
+      return;
+    }
+    if (password.length < 6) {
+      showError(registerError, "Kata sandi minimal 6 karakter.");
+      return;
+    }
+
+    registerSubmit.disabled = true;
+    registerSubmit.textContent = "Mengirim...";
+
+    try {
+      const response = await apiFetch("/api/auth/register", {
+        method: "POST",
+        body: JSON.stringify({ name, email, password, role: "guru" }),
+      });
+      if (!response.ok) {
+        showError(registerError, await errorMessage(response));
+        return;
+      }
+      const body = await response.json().catch(() => ({}));
+      registerSuccess.textContent =
+        body.message ||
+        `Pendaftaran ${email} berhasil. Silakan tunggu verifikasi dari administrator sekolah.`;
+      registerSuccess.classList.add("show");
+      registerForm.reset();
+    } catch (e) {
+      showError(registerError, "Tidak dapat menghubungi server. Periksa koneksi Anda.");
+    } finally {
+      registerSubmit.disabled = false;
+      registerSubmit.textContent = "Kirim Pendaftaran";
     }
   });
 
