@@ -28,3 +28,28 @@
 #configs/cameras.yaml
 #configs/roi_*.json
 #configs/ref_*.jpg
+
+# Database akun lokal Safety AI (berisi hash kata sandi, jangan di-commit)
+data/auth/
+*.db
+*.db-wal
+*.db-shm
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Rahasia: jangan pernah commit .env / service account
+.env
+.env.*
+!.env.example
+*service-account*.json
+
+# Data anak, rekaman, dan snapshot hasil deteksi (file lama yang sudah
+# ter-track tetap aman; aturan ini mencegah file baru ikut ter-commit).
+data/raw/
+snapshots/
+outputs/
+*.mp4
+*.avi
+*.mkv

@@ -20,6 +20,55 @@ let eventSource = null;
 let soundEnabled = true;
 let currentFilter = "all";
 let alertsData = [];
+let currentUser = null;
+
+// ==========================================================================
+// Autentikasi (cookie HttpOnly, sama untuk REST, MJPEG, dan SSE)
+// ==========================================================================
+async function apiFetch(url, options = {}) {
+  return fetch(url, { credentials: "include", ...options });
+}
+
+function redirectToLogin() {
+  const next = encodeURIComponent(window.location.pathname + window.location.search);
+  window.location.replace(`/login?next=${next}`);
+}
+
+function applyUserToNavbar() {
+  if (!currentUser) return;
+  const nameEl = document.getElementById("user-name");
+  const roleEl = document.getElementById("user-role");
+  const avatarEl = document.getElementById("user-avatar");
+  if (nameEl) nameEl.textContent = currentUser.name || currentUser.email;
+  if (roleEl) roleEl.textContent = currentUser.role === "admin" ? "Administrator" : "Guru";
+  if (avatarEl) avatarEl.textContent = (currentUser.name || currentUser.email || "U").trim().charAt(0).toUpperCase();
+}
+
+async function ensureAuthenticated() {
+  try {
+    const res = await apiFetch(`${API_BASE}/api/auth/me`);
+    if (!res.ok) {
+      redirectToLogin();
+      return false;
+    }
+    const data = await res.json();
+    currentUser = data.user || null;
+    applyUserToNavbar();
+    return true;
+  } catch (e) {
+    redirectToLogin();
+    return false;
+  }
+}
+
+async function logoutDashboard() {
+  try {
+    await apiFetch(`${API_BASE}/api/auth/logout`, { method: "POST" });
+  } catch (e) {
+    // Tetap arahkan ke halaman login meski server tidak merespons.
+  }
+  window.location.replace("/login");
+}
 
 // ==========================================================================
 // Web Audio Synthesizer (Zero file external)
@@ -143,7 +192,8 @@ function initSSE() {
 
   const sseUrl = `${API_BASE}/api/alerts/events`;
   console.log(`Menyambungkan SSE ke: ${sseUrl}`);
-  eventSource = new EventSource(sseUrl);
+  // withCredentials diperlukan agar cookie sesi ikut terkirim saat API_BASE berbeda origin.
+  eventSource = new EventSource(sseUrl, { withCredentials: true });
 
   const statusDot = document.getElementById("conn-dot");
   const statusText = document.getElementById("conn-text");
@@ -221,7 +271,7 @@ function triggerCameraAlertEffect(cameraId, level) {
 // ==========================================================================
 async function fetchInitialAlerts() {
   try {
-    const res = await fetch(`${API_BASE}/api/alerts?limit=50`);
+    const res = await apiFetch(`${API_BASE}/api/alerts?limit=50`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     alertsData = data.items || [];
@@ -234,7 +284,7 @@ async function fetchInitialAlerts() {
 
 async function updateTelemetry() {
   try {
-    const res = await fetch(`${API_BASE}/api/cameras`);
+    const res = await apiFetch(`${API_BASE}/api/cameras`);
     if (!res.ok) return;
     const cams = await res.json();
 
@@ -458,12 +508,12 @@ async function submitAlertVerification(newStatus) {
   const note = document.getElementById("verify-note").value.trim();
 
   try {
-    const res = await fetch(`${API_BASE}/api/alerts/${activeModalAlertId}/acknowledge`, {
+    const res = await apiFetch(`${API_BASE}/api/alerts/${activeModalAlertId}/acknowledge`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         status: newStatus,
-        operator: operator || "Guru Piket",
+        operator: operator || (currentUser && currentUser.name) || "Guru Piket",
         note: note || undefined,
       }),
     });
@@ -545,7 +595,7 @@ async function loadSourceVideos(selectedPath) {
   if (!sel) return;
   sel.innerHTML = '<option value="">Memuat...</option>';
   try {
-    const res = await fetch(`${API_BASE}/api/sources/videos`);
+    const res = await apiFetch(`${API_BASE}/api/sources/videos`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     const items = data.items || [];
@@ -578,7 +628,7 @@ async function openSourceModal(cameraId) {
   let curPath = null;
   let curType = "file";
   try {
-    const res = await fetch(`${API_BASE}/api/cameras/${cameraId}/source`);
+    const res = await apiFetch(`${API_BASE}/api/cameras/${cameraId}/source`);
     if (res.ok) {
       const data = await res.json();
       const src = data.source || {};
@@ -662,7 +712,7 @@ async function startBrowserCapture(cameraId, facingMode) {
     try {
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.6));
       if (blob) {
-        await fetch(`${API_BASE}/api/cameras/${cameraId}/source/frame`, {
+        await apiFetch(`${API_BASE}/api/cameras/${cameraId}/source/frame`, {
           method: "POST",
           headers: { "Content-Type": "image/jpeg" },
           body: blob,
@@ -673,7 +723,7 @@ async function startBrowserCapture(cameraId, facingMode) {
     } finally {
       browserCapture.sending = false;
     }
-  }, 300);
+  }, 100);
 }
 
 async function applyCameraSource() {
@@ -688,7 +738,7 @@ async function applyCameraSource() {
       if (!path) throw new Error("Pilih file video terlebih dahulu");
       stopBrowserCapture(cameraId);
       setStatus("Menerapkan sumber file...");
-      const res = await fetch(`${API_BASE}/api/cameras/${cameraId}/source`, {
+      const res = await apiFetch(`${API_BASE}/api/cameras/${cameraId}/source`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type: "file", path }),
       });
@@ -702,7 +752,7 @@ async function applyCameraSource() {
     if (type === "browser") {
       const facing = document.getElementById("source-facing").value || "environment";
       setStatus("Mengaktifkan mode kamera browser di server...");
-      const res = await fetch(`${API_BASE}/api/cameras/${cameraId}/source`, {
+      const res = await apiFetch(`${API_BASE}/api/cameras/${cameraId}/source`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type: "browser" }),
       });
@@ -720,7 +770,7 @@ async function applyCameraSource() {
       const rtsp_transport = document.getElementById("rtsp-transport").value || "tcp";
       stopBrowserCapture(cameraId);
       setStatus("Menerapkan sumber RTSP...");
-      const res = await fetch(`${API_BASE}/api/cameras/${cameraId}/source`, {
+      const res = await apiFetch(`${API_BASE}/api/cameras/${cameraId}/source`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type: "rtsp", url, rtsp_transport }),
       });
@@ -815,7 +865,7 @@ function onRoiCanvasClick(e) {
 async function reloadRoiFromServer() {
   if (!activeRoiCameraId) return;
   try {
-    const res = await fetch(`${API_BASE}/api/cameras/${activeRoiCameraId}/roi`);
+    const res = await apiFetch(`${API_BASE}/api/cameras/${activeRoiCameraId}/roi`);
     if (res.ok) {
       const data = await res.json();
       roiPoints = Array.isArray(data.safe_polygon) ? data.safe_polygon.map((p) => [Number(p[0]), Number(p[1])]) : [];
@@ -870,7 +920,7 @@ async function saveRoiPolygon() {
     return;
   }
   try {
-    const res = await fetch(`${API_BASE}/api/cameras/${activeRoiCameraId}/roi`, {
+    const res = await apiFetch(`${API_BASE}/api/cameras/${activeRoiCameraId}/roi`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ safe_polygon: roiPoints }),
@@ -923,7 +973,7 @@ function toggleAudio() {
 async function triggerSimulationAlert(type = "fall_confirmed") {
   try {
     const isFall = type.startsWith("fall");
-    const res = await fetch(`${API_BASE}/api/test/trigger-alert`, {
+    const res = await apiFetch(`${API_BASE}/api/test/trigger-alert`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -957,7 +1007,11 @@ function updateClock() {
 // ==========================================================================
 // DOM Ready
 // ==========================================================================
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
+  // Pastikan sesi admin/guru sebelum membuka data & SSE.
+  const authenticated = await ensureAuthenticated();
+  if (!authenticated) return;
+
   // Update Jam
   setInterval(updateClock, 1000);
   updateClock();
@@ -984,4 +1038,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Tombol Audio Mute Toggle
   const btnAudio = document.getElementById("btn-toggle-audio");
   if (btnAudio) btnAudio.addEventListener("click", toggleAudio);
+
+  const btnLogout = document.getElementById("btn-logout");
+  if (btnLogout) btnLogout.addEventListener("click", logoutDashboard);
 });

@@ -13,7 +13,7 @@ import os
 import sys
 import time
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -21,22 +21,40 @@ from typing import Optional
 import cv2
 import numpy as np
 import psutil
-from fastapi import FastAPI, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from ..auth import AuthSettings, SessionManager
+from ..auth.provider import SiaAuthProvider
 from ..config import AppConfig, SourceConfig, load_config
-from .alerts import AlertStore, EventBroadcaster
+from ..firebase import build_alert_store
+from .alerts import EventBroadcaster
+from .auth import configure_auth, current_user, require_auth
+from .auth_routes import router as auth_router
 from .streamer import CameraManager
 
 # Global state
 app_start_time = time.time()
-alert_store = AlertStore(max_items=500)
+alert_store = build_alert_store()  # Firebase bila dikonfigurasi, jika tidak cache in-memory
 broadcaster = EventBroadcaster()
 camera_manager: Optional[CameraManager] = None
 global_config: Optional[AppConfig] = None
+
+# Autentikasi terpusat: sesi HttpOnly + penyedia identitas SIA (SSO-like).
+auth_settings = AuthSettings.from_env()
+session_manager = SessionManager(
+    secret=auth_settings.secret,
+    cookie_name=auth_settings.cookie_name,
+    max_age=auth_settings.max_age_seconds,
+    allowed_roles=auth_settings.allowed_roles,
+    secure=auth_settings.cookie_secure,
+    samesite=auth_settings.cookie_samesite,
+)
+sia_provider = SiaAuthProvider(auth_settings)
+configure_auth(auth_settings, session_manager, sia_provider)
 
 
 class AcknowledgeRequest(BaseModel):
@@ -79,10 +97,26 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         logger_name = "safety_ai.api"
         print(f"[{logger_name}] Memulai camera streamer untuk {len(global_config.cameras)} kamera...", flush=True)
         camera_manager.start_all()
+
+        # Coba kirim outbox akun lokal ke Firestore SIA secara berkala. Bila
+        # kredensial SIA tidak tersedia, loop ini tidak dijalankan.
+        sync_task = None
+        if sia_provider.directory is not None and sia_provider.directory.available:
+            sync_task = asyncio.create_task(sia_provider.sync_loop())
+            print(f"[{logger_name}] Sinkronisasi akun ke SIA aktif.", flush=True)
+
         yield
+
         # Shutdown
+        if sync_task is not None:
+            sync_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await sync_task
         print(f"[{logger_name}] Menghentikan semua streamer...", flush=True)
         camera_manager.stop_all()
+        if hasattr(alert_store, "close"):
+            alert_store.close()  # flush antrean Firebase sebelum keluar
+        sia_provider.close()
 
     api_app = FastAPI(
         title="Safety AI API",
@@ -91,14 +125,17 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         lifespan=lifespan
     )
 
-    # Izinkan CORS penuh agar website terpisah dapat mengakses API tanpa hambatan
+    # CORS dibatasi pada origin yang dikonfigurasi karena sekarang memakai cookie.
     api_app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=list(auth_settings.allowed_origins),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    # Login/logout/sesi dan pertukaran SSO dari cookie SIA (tkbf_token).
+    api_app.include_router(auth_router)
 
     # ------------------------------------------------------------------ Health & Status
     @api_app.get("/api/health", summary="Status kesehatan sistem")
@@ -114,7 +151,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         }
 
     @api_app.get("/api/stats", summary="Statistik sistem dan deteksi")
-    async def system_stats():
+    async def system_stats(user=Depends(require_auth)):
         mem = psutil.virtual_memory()
         return {
             "uptime_seconds": round(time.time() - app_start_time, 1),
@@ -126,13 +163,13 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
 
     # ------------------------------------------------------------------ Kamera & Video Stream
     @api_app.get("/api/cameras", summary="Daftar kamera dan telemetri")
-    async def list_cameras():
+    async def list_cameras(user=Depends(require_auth)):
         if not camera_manager:
             return []
         return camera_manager.get_all_stats()
 
     @api_app.get("/api/cameras/{camera_id}/source", summary="Konfigurasi sumber kamera aktif")
-    async def get_camera_source(camera_id: str):
+    async def get_camera_source(camera_id: str, user=Depends(require_auth)):
         if not camera_manager:
             raise HTTPException(status_code=503, detail="Camera manager belum siap")
         info = camera_manager.get_source_info(camera_id)
@@ -141,7 +178,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         return {"camera_id": camera_id, "source": info}
 
     @api_app.post("/api/cameras/{camera_id}/source", summary="Ganti sumber kamera (file/webcam/rtsp/browser)")
-    async def set_camera_source(camera_id: str, req: SetSourceRequest):
+    async def set_camera_source(camera_id: str, req: SetSourceRequest, user=Depends(require_auth)):
         if not camera_manager:
             raise HTTPException(status_code=503, detail="Camera manager belum siap")
         streamer = camera_manager.get_streamer(camera_id)
@@ -169,7 +206,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         return {"status": "ok", "camera_id": camera_id, "source": info}
 
     @api_app.post("/api/cameras/{camera_id}/source/frame", summary="Kirim frame JPEG dari browser (kamera perangkat)")
-    async def push_browser_frame(camera_id: str, request: Request):
+    async def push_browser_frame(camera_id: str, request: Request, user=Depends(require_auth)):
         if not camera_manager:
             raise HTTPException(status_code=503, detail="Camera manager belum siap")
         data = await request.body()
@@ -185,7 +222,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         return {"status": "ok"}
 
     @api_app.get("/api/sources/videos", summary="Daftar file video yang tersedia untuk sumber file")
-    async def list_source_videos():
+    async def list_source_videos(user=Depends(require_auth)):
         roots = [Path("data/raw"), Path("data")]
         exts = {".mp4", ".avi", ".mov", ".mkv", ".m4v"}
         seen = set()
@@ -207,7 +244,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         return {"items": items}
 
     @api_app.get("/api/cameras/{camera_id}/roi", summary="Ambil konfigurasi ROI kamera")
-    async def get_camera_roi(camera_id: str):
+    async def get_camera_roi(camera_id: str, user=Depends(require_auth)):
         if not camera_manager:
             raise HTTPException(status_code=503, detail="Camera manager belum siap")
         roi = camera_manager.get_roi(camera_id)
@@ -216,7 +253,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         return roi
 
     @api_app.post("/api/cameras/{camera_id}/roi", summary="Simpan dan terapkan ROI poligon kamera")
-    async def set_camera_roi(camera_id: str, req: RoiRequest):
+    async def set_camera_roi(camera_id: str, req: RoiRequest, user=Depends(require_auth)):
         if not camera_manager:
             raise HTTPException(status_code=503, detail="Camera manager belum siap")
         poly = req.safe_polygon
@@ -236,7 +273,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         return {"status": "ok", "roi": roi}
 
     @api_app.get("/api/cameras/{camera_id}/stream", summary="Stream MJPEG video dengan anotasi deteksi")
-    async def stream_camera(camera_id: str):
+    async def stream_camera(camera_id: str, user=Depends(require_auth)):
         if not camera_manager:
             raise HTTPException(status_code=503, detail="Camera manager belum siap")
         streamer = camera_manager.get_streamer(camera_id)
@@ -249,7 +286,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         )
 
     @api_app.get("/api/cameras/{camera_id}/frame", summary="Ambil satu frame JPEG terbaru")
-    async def get_frame(camera_id: str):
+    async def get_frame(camera_id: str, user=Depends(require_auth)):
         if not camera_manager:
             raise HTTPException(status_code=503, detail="Camera manager belum siap")
         streamer = camera_manager.get_streamer(camera_id)
@@ -269,7 +306,8 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         alert_type: Optional[str] = None,
         level: Optional[int] = None,
         status: Optional[str] = None,
-        limit: int = Query(default=50, ge=1, le=200)
+        limit: int = Query(default=50, ge=1, le=200),
+        user=Depends(require_auth)
     ):
         items = alert_store.get_all(
             camera_id=camera_id,
@@ -285,7 +323,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         }
 
     @api_app.get("/api/alerts/events", summary="Server-Sent Events (SSE) stream notifikasi alert real-time")
-    async def sse_alerts(request: Request):
+    async def sse_alerts(request: Request, user=Depends(require_auth)):
         queue = broadcaster.subscribe()
 
         async def event_generator():
@@ -316,7 +354,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         )
 
     @api_app.post("/api/alerts/{event_id}/acknowledge", summary="Verifikasi alert (Acknowledge / False Alarm / Resolved)")
-    async def acknowledge_alert(event_id: str, req: AcknowledgeRequest):
+    async def acknowledge_alert(event_id: str, req: AcknowledgeRequest, user=Depends(require_auth)):
         updated = alert_store.update_status(
             event_id=event_id,
             status=req.status,
@@ -337,7 +375,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
 
     # ------------------------------------------------------------------ Snapshots
     @api_app.get("/api/snapshots/{snapshot_path:path}", summary="Akses berkas snapshot gambar insiden")
-    async def get_snapshot(snapshot_path: str):
+    async def get_snapshot(snapshot_path: str, user=Depends(require_auth)):
         # Cari file di folder outputs
         cand_paths = [
             Path(snapshot_path),
@@ -356,7 +394,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
 
     # ------------------------------------------------------------------ Testing Helper
     @api_app.post("/api/test/trigger-alert", summary="Picu simulasi alert untuk pengujian audio dan notifikasi web")
-    async def trigger_test_alert(req: TriggerAlertRequest):
+    async def trigger_test_alert(req: TriggerAlertRequest, user=Depends(require_auth)):
         now_iso = datetime.now().isoformat()
         test_event = {
             "event_id": str(uuid.uuid4()),
@@ -379,7 +417,27 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
 
     # ------------------------------------------------------------------ Website Static Files
     web_dir = Path("web")
+
+    @api_app.get("/login", include_in_schema=False, summary="Halaman masuk dashboard")
+    async def login_page():
+        if not (web_dir / "login.html").is_file():
+            raise HTTPException(status_code=404, detail="Halaman login tidak ditemukan")
+        return FileResponse(str(web_dir / "login.html"))
+
+    @api_app.get("/index.html", include_in_schema=False)
+    @api_app.get("/", include_in_schema=False)
+    async def dashboard_page(request: Request, response: Response):
+        """Dashboard hanya dapat dibuka setelah autentikasi (admin/guru)."""
+        try:
+            await current_user(request, response)
+        except HTTPException:
+            return RedirectResponse(url="/login?next=/", status_code=303)
+        if not (web_dir / "index.html").is_file():
+            raise HTTPException(status_code=404, detail="Dashboard tidak ditemukan")
+        return FileResponse(str(web_dir / "index.html"))
+
     if web_dir.exists():
+        # Aset statis (css/js/gambar) tetap publik; berkas HTML sudah dilindungi route di atas.
         api_app.mount("/", StaticFiles(directory=str(web_dir), html=True), name="web")
 
     return api_app

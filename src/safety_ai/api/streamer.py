@@ -124,8 +124,13 @@ class CameraStreamer:
     def _init_source(self, src_cfg: SourceConfig, allow_webcam_fallback: bool = True) -> None:
         """Inisialisasi sumber video dengan toleransi kegagalan."""
         self.cam.source = self._prepare_source_cfg(src_cfg, allow_webcam_fallback=allow_webcam_fallback)
+        sample_fps = float(self.cam.infer.fps)
+        # Untuk kamera browser (HP/webcam perangkat) jangan batasi sampel serendah config infer;
+        # pacing utama ditentukan oleh ketersediaan frame & kecepatan inferensi, bukan cap buatan.
+        if self.cam.source.type == "browser":
+            sample_fps = max(sample_fps, 15.0)
         try:
-            self.source = open_source(self.cam.source, self.cam.infer.fps)
+            self.source = open_source(self.cam.source, sample_fps)
         except Exception as e:
             logger.error(f"Gagal membuka source {self.cam.source}: {e}. Memakai synthetic generator.")
             if "fall" in self.cam.modules:
@@ -241,7 +246,9 @@ class CameraStreamer:
 
         while not self._stop_event.is_set():
             t_loop_start = time.perf_counter()
-            is_realtime_src = getattr(getattr(self, "source", None), "realtime", False)
+            src = getattr(self, "source", None)
+            # Sumber live/realtime sudah mengatur pacing sampling sendiri; hindari throttle ganda yang menambah lag.
+            source_paced = bool(src) and (getattr(src, "realtime", False) or getattr(src, "is_live", False))
 
             frame = None
             if self.source:
@@ -265,7 +272,7 @@ class CameraStreamer:
             # Jika frame masih None (misal menunggu browser push / synthetic fallback)
             if frame is None:
                 if self.cam.source.type == "browser":
-                    time.sleep(0.05)
+                    time.sleep(0.02)
                     continue
                 if self.source is None:
                     img = np.full((480, 640, 3), 50, dtype=np.uint8)
@@ -347,8 +354,8 @@ class CameraStreamer:
                     self._frame_count += 1
                     self._last_frame_time = time.time()
 
-            # Jika sumber tidak realtime sleep, lakukan sleep manual
-            if not is_realtime_src:
+            # Jika sumber tidak live/realtime, throttle manual ke target infer FPS
+            if not source_paced:
                 elapsed = time.perf_counter() - t_loop_start
                 sleep_time = max(0.005, frame_interval - elapsed)
                 time.sleep(sleep_time)

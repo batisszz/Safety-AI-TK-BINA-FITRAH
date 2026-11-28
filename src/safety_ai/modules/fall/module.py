@@ -89,8 +89,14 @@ class TrackCtx:
         aspect = tr.width / h
         if pose_ok:
             head_dy = head_dy_raw / h_ref
-            low = (angle > p.angle_low_deg or h_ratio < p.hratio_low) and head_dy < p.head_hip_min
-            strict = (not low) and angle < 30.0
+            # Robust multi-view (frontal/setinggi dada dan top-down): selain sudut torso,
+            # gunakan rasio tinggi bbox dan aspek lebar/tinggi. Relasi kepala-pinggul di citra
+            # bisa ambigu pada sudut tertentu, jadi izinkan sinyal bbox kuat sebagai kompensasi.
+            aspect_fallen = aspect > p.bbox_aspect_low
+            low_posture = angle > p.angle_low_deg or h_ratio < p.hratio_low or aspect_fallen
+            strong_bbox = h_ratio < p.hratio_low or (aspect_fallen and h_ratio < 0.8)
+            low = low_posture and (head_dy < p.head_hip_min or strong_bbox)
+            strict = (not low) and angle < 30.0 and h_ratio > 0.85
             mode = "pose"
         else:
             low = h_ratio < p.hratio_low or aspect > p.bbox_aspect_low

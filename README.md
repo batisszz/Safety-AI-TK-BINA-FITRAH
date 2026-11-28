@@ -111,6 +111,10 @@ tests/        73 unit test, tanpa GPU dan tanpa video nyata
 
 Lihat `docs/INTEGRATION.md`: kontrak event JSON, endpoint penerima contoh (Node.js), pemetaan ke `safety_alerts`, dan cara menulis modul lain di atas pipeline pose+tracking yang sama.
 
+Riwayat `safety_alerts` dapat disimpan di Firebase (Firestore dan/atau Realtime Database) lewat Admin SDK; prosedur backfill event JSONL lama dan konfigurasi kredensial ada di `docs/FIREBASE_MIGRATION.md`. Tanpa Firebase, server tetap memakai `AlertStore` in-memory.
+
+Dashboard dilindungi login (peran `admin` dan `guru`) memakai cookie HttpOnly; SSE, stream kamera, dan seluruh API ikut terlindungi. **Sekarang aktif `AUTH_PROVIDER=firestore`**: seluruh akun Safety AI tersimpan di Firestore project `safety-ai-tkbf`, koleksi `auth_accounts` — tanpa SQLite dan tanpa backend SIA. Buat akun pertama dengan `python tools/create_admin.py --email admin@sekolah.id`. Mode SIA (API/Firestore/JWT) tetap tersedia setelah SIA di-deploy; lihat `docs/AUTH_SIA_SSO.md` dan `docs/AUTH_SHARED_DATABASE.md`.
+
 ## Privasi
 
 `data/`, `snapshots/`, `outputs/`, video, gambar, model, dan `.env` ada di `.gitignore`. Jangan memaksa menambahkannya. Data anak di bawah umur, dan perekamannya memerlukan persetujuan sekolah dan orang tua.
@@ -122,14 +126,14 @@ Modul menyediakan server API FastAPI dan antarmuka web monitoring real-time untu
 ```bash
 # Jalankan API Server & Web Dashboard (All-in-One):
 python -m safety_ai.api.server --port 8000
-# Akses Dashboard di: http://localhost:8000/
+# Akses Dashboard di: http://localhost:8000/ (akan dialihkan ke /login)
 # Dokumentasi Swagger API di: http://localhost:8000/docs
 
-# Atau jalankan website secara terpisah:
-node web/server.js   # http://localhost:3000
+# Atau jalankan website secara terpisah (hanya untuk pengembangan UI):
+node web/server.js   # http://localhost:3000 — tidak memberlakukan auth, API tetap melindungi data
 ```
 
-Panduan integrasi lengkap ada di [`docs/API_WEB_GUIDE.md`](docs/API_WEB_GUIDE.md).
+Panduan integrasi lengkap ada di [`docs/API_WEB_GUIDE.md`](docs/API_WEB_GUIDE.md), termasuk autentikasi di [`docs/AUTH_SIA_SSO.md`](docs/AUTH_SIA_SSO.md).
 
 ## Belum diimplementasi
 

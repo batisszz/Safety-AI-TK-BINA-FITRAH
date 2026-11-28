@@ -59,7 +59,7 @@ Modul melakukan `POST` JSON dengan header `X-API-Key`. Jika backend mati atau me
 Contoh penerima (Express):
 
 ```js
-const seen = new Set(); // ganti dengan pengecekan event_id di Firestore
+const seen = new Set(); // untuk Firebase: cek event_id di koleksi safety_alerts (lihat docs/FIREBASE_MIGRATION.md)
 app.post('/api/safety-events', (req, res) => {
   if (req.get('X-API-Key') !== process.env.AI_API_KEY) return res.sendStatus(401);
   const e = req.body;

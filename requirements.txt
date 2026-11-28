@@ -16,5 +16,11 @@ ultralytics>=8.3
 fastapi>=0.110.0
 uvicorn>=0.28.0
 
+# Firebase Admin: dipakai safety_alerts DAN AUTH_PROVIDER=firestore (database akun Safety AI).
+firebase-admin>=6.2
+
+# Autentikasi dashboard: httpx hanya dipakai bila AUTH_PROVIDER=sia_api.
+httpx>=0.27
+
 # Runtime CPU (pilih sesuai prosesor; lihat docs/HARDWARE.md)
 onnxruntime>=1.17              # AMD (laptop LOQ) / umum

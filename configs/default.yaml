@@ -25,12 +25,32 @@ cameras:
     modules: [fall]
     #index : 0
     infer:
-      model: yolov8n-pose            # setelah ekspor: models/yolov8n-pose_openvino_model (Intel) atau .onnx
-      profile: low_cpu               # low_cpu = imgsz 320, 3 FPS (aman untuk Celeron / i3 lama). normal = 480, 6 FPS
-      imgsz: 320                   # nilai eksplisit menang atas profil
-      fps: 15
-      # threads: 2
-    fall: {}                         # semua ambang bawaan = TITIK AWAL; setel dari data (docs/EXPERIMENTS.md)
+      model: yolov8n-pose            # untuk akurasi lebih tinggi (jika CPU/GPU cukup): yolov8s-pose / yolov8m-pose; ekspor: models/yolov8n-pose_openvino_model (Intel) atau .onnx
+      profile: normal                # akurasi lebih baik: imgsz lebih besar. Jika CPU sangat terbatas, pakai profile: low_cpu dan imgsz: 320
+      imgsz: 480                     # resolusi lebih tinggi -> pose/keypoint lebih akurat (naikkan ke 640 jika memungkinkan)
+      fps: 10                        # sampling stabil; sesuaikan dengan kemampuan CPU
+      conf: 0.3                      # sedikit lebih sensitif mendeteksi orang
+      # threads: 2                   # batasi thread di CPU lemah agar sistem tetap responsif
+    fall:
+      # Titik awal responsif & lebih robust untuk berbagai sudut kamera (frontal setinggi dada, miring atas, top-down).
+      # WAJIB dievaluasi & dikalibrasi dengan data nyata (docs/EXPERIMENTS.md). Ubah bertahap lalu ukur recall/false alarm.
+      # Jika banyak alarm palsu (anak duduk/bermain di lantai/merangkak), naikkan: t_drop, t_shrink, low_pose_hold_s, confirm_still_s, angle_low_deg, head_hip_min.
+      # Jika masih sering terlewat (terutama top-down/depan dekat), turunkan: t_drop, t_shrink, low_pose_hold_s, confirm_still_s, atau naikkan hratio_low/bbox_aspect_low.
+      kpt_conf: 0.25                 # terima keypoint lebih lemah saat oklusi/sudut sulit (EMA smoothing mengurangi noise)
+      ema_alpha: 0.55                # smoothing sedikit lebih responsif mengikuti gerakan cepat
+      t_drop: 0.65                   # ambang kecepatan turun (lebih sensitif)
+      t_shrink: 0.22                 # ambang penyusutan bbox (lebih sensitif; membantu saat jatuh ke/menjauhi kamera)
+      angle_low_deg: 50.0            # torso condong/horizontal lebih mudah terdeteksi
+      hratio_low: 0.62               # postur rendah/terkompresi lebih mudah terdeteksi (berguna untuk top-down & dekat kamera)
+      head_hip_min: 0.18             # lebih toleran pada geometri kepala-pinggul yang ambigu di sudut depan/atas
+      bbox_aspect_low: 1.15          # deteksi bentuk tubuh melebar saat jatuh (membantu berbagai sudut pandang)
+      low_pose_hold_s: 1.0           # durasi low pose sebelum suspected (lebih cepat/responsif)
+      low_pose_start_window_s: 2.5   # beri waktu lebih untuk postur rendah muncul setelah drop pada sudut sulit
+      motion_low: 0.6                # toleransi gerak saat transisi ke suspected
+      motion_still: 0.22             # ambang mulai hitung imobil untuk konfirmasi
+      confirm_still_s: 3.5           # durasi diam untuk konfirmasi (lebih cepat; naikkan jika false positive tinggi)
+      bbox_only_factor: 1.25         # saat pose tidak terbaca, tetap sedikit lebih konservatif
+      slow_path_enabled: false       # opsional: jatuh pelan/lemas; aktifkan hanya setelah diuji hard-negative (duduk/berbaring bermain)
     drift: {enabled: false}
 
   # ---- Kamera gerbang: Safe Zone Detection (YOLOv8n person + crop ROI).

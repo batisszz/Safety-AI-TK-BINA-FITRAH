@@ -31,7 +31,8 @@ Dokumen ini menjelaskan implementasi API di dalam `safety-ai` serta website moni
 |  |  - GET  /api/alerts               (REST API Riwayat Alert)                   |
 |  |  - POST /api/alerts/{id}/ack      (Verifikasi Guru / Acknowledge)            |
 |  |  - GET  /api/snapshots/{path}     (Akses Gambar Bukti Insiden)               |
-|  |  - CORS Enabled (allow_origins: *)                                           |
+|  |  - Login SIA + cookie HttpOnly (admin/guru), CORS origin terbatas            |
+|  |  - POST /api/auth/login, GET /api/auth/me  (SSO via tkbf_token)              |
 +--+---------------------------------------------------------------------------+--+
                                        ^
                                        | HTTP / SSE / MJPEG
@@ -54,7 +55,18 @@ Dokumen ini menjelaskan implementasi API di dalam `safety-ai` serta website moni
 
 ## 2. Spesifikasi Endpoint API (`safety-ai`)
 
-API berjalan secara default pada port `8000` dengan CORS terbuka (`*`) agar dapat diakses dari domain/port mana saja (termasuk localhost:3000, 5173, atau VPS).
+API berjalan secara default pada port `8000`. CORS dibatasi pada `AUTH_ALLOWED_ORIGINS` dan semua endpoint (termasuk SSE dan MJPEG) memerlukan sesi `admin`/`guru`. Detailnya ada di [`AUTH_SIA_SSO.md`](AUTH_SIA_SSO.md).
+
+### A0. Autentikasi (wajib)
+
+| Endpoint | Method | Keterangan |
+|---|---|---|
+| `/login` | `GET` | Halaman masuk; pengguna tanpa sesi dialihkan ke sini |
+| `/api/auth/login` | `POST` | Login dengan email/username + kata sandi SIA, menetapkan cookie `sia_session` |
+| `/api/auth/me` | `GET` | Info sesi; menukar cookie SIA `tkbf_token` menjadi sesi dashboard (SSO) |
+| `/api/auth/logout` | `POST` | Menghapus sesi dashboard |
+
+Frontend memakai `fetch(..., { credentials: "include" })` dan `new EventSource(url, { withCredentials: true })` agar cookie ikut terkirim.
 
 ### A. Video Streaming & Frame
 | Endpoint | Method | Keterangan |

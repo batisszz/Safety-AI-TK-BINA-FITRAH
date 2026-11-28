@@ -11,7 +11,9 @@ dependencies = ["numpy", "opencv-python-headless", "pyyaml", "pydantic>=2"]
 
 [project.optional-dependencies]
 yolo = ["ultralytics"]
-dev = ["pytest"]
+firebase = ["firebase-admin>=6.2"]
+auth = ["httpx>=0.27", "firebase-admin>=6.2"]
+dev = ["pytest", "httpx>=0.27"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

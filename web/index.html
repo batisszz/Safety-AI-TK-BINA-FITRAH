@@ -113,8 +113,8 @@
 
       <div class="user-menu-wrap">
         <button class="user-pill" id="user-pill" type="button" aria-haspopup="true" aria-expanded="false">
-          <span class="user-text"><b>Administator</b><small>Guru</small></span>
-          <span class="avatar">J</span>
+          <span class="user-text"><b id="user-name">Administrator</b><small id="user-role">Guru</small></span>
+          <span class="avatar" id="user-avatar">J</span>
           <svg class="ic chev">
             <use href="#i-chevron" />
           </svg>
@@ -127,6 +127,7 @@
           <button class="menu-item" type="button" onclick="triggerSimulationAlert('zone_breach')">⚡ Uji Alert
             Zona</button>
           <button class="menu-item" type="button" onclick="openSettingsModal()">⚙️ Pengaturan API URL</button>
+          <button class="menu-item" id="btn-logout" type="button">🚪 Keluar</button>
         </div>
       </div>
     </div>
@@ -342,7 +343,7 @@
               </svg></div>
             <div>
               <b>Kak Bina</b>
-              <small>MODE LOKAL (FAST-RAG OFFLINE)</small>
+              <small>ONLINE · KAK BINA</small>
             </div>
           </div>
           <div class="chat-tools">
@@ -549,6 +550,8 @@
 
   <div class="toast" id="toast"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
   <script src="js/app.js"></script>
   <script src="js/ui.js"></script>
 </body>
