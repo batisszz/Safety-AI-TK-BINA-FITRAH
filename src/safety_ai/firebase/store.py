@@ -27,15 +27,42 @@ class FirebaseWriter:
     """Antrean tulis + retry singkat untuk operasi Firebase."""
 
     _MAX_ATTEMPTS = 4
+    _QUOTA_COOLDOWN = 300  # detik; hindari retry yang terus menghabiskan kuota
 
     def __init__(self, backend: AlertBackend):
         self.backend = backend
         self._queue: queue.Queue = queue.Queue()
         self._stop = threading.Event()
+        self._cooldown_until = 0.0
+        self._warned_at = 0.0
         self._thread = threading.Thread(target=self._run, name="firebase-writer", daemon=True)
         self._thread.start()
 
+    @staticmethod
+    def _is_quota_error(exc: Exception) -> bool:
+        text = f"{type(exc).__name__}: {exc}".lower()
+        return (
+            "429" in text
+            or "quota exceeded" in text
+            or "resource_exhausted" in text
+            or "resource exhausted" in text
+        )
+
+    def _cooling_down(self) -> bool:
+        return time.monotonic() < self._cooldown_until
+
+    def _note_quota(self, exc: Exception) -> None:
+        self._cooldown_until = time.monotonic() + self._QUOTA_COOLDOWN
+        now = time.monotonic()
+        if now - self._warned_at > self._QUOTA_COOLDOWN:
+            warn(f"kuota Firebase habis; sinkronisasi dijeda {self._QUOTA_COOLDOWN}s: {exc}")
+            self._warned_at = now
+
     def submit(self, op: str, payload: dict[str, Any]) -> None:
+        # Event tetap tersimpan di AlertStore lokal (JSONL/outbox). Saat kuota
+        # habis, jangan mengantre tulisan yang pasti gagal.
+        if self._cooling_down():
+            return
         self._queue.put((op, payload, 0))
 
     def _dispatch(self, op: str, payload: dict[str, Any]) -> None:
@@ -61,9 +88,13 @@ class FirebaseWriter:
             except queue.Empty:
                 continue
             try:
+                if self._cooling_down():
+                    continue  # buang antrean lama, data ada di cache lokal
                 self._dispatch(op, payload)
             except Exception as exc:
-                if attempt + 1 < self._MAX_ATTEMPTS:
+                if self._is_quota_error(exc):
+                    self._note_quota(exc)
+                elif attempt + 1 < self._MAX_ATTEMPTS:
                     time.sleep(min(2 ** attempt, 4))
                     self._queue.put((op, payload, attempt + 1))
                 else:

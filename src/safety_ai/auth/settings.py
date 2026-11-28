@@ -46,6 +46,9 @@ class AuthSettings:
     # Registrasi mandiri selalu membuat peran guru. Akun baru menunggu
     # verifikasi admin sebelum bisa login bila nilai ini true.
     require_verification: bool = True
+    # Cache akun Firestore (detik) supaya sesi tetap bisa diverifikasi walau
+    # Firestore sementara kena 429 / kuota habis. 0 = nonaktif.
+    auth_firestore_cache_seconds: int = 60
 
     @classmethod
     def from_env(cls, environ: Optional[Mapping[str, str]] = None) -> "AuthSettings":
@@ -137,4 +140,5 @@ class AuthSettings:
                 get("AUTH_FIRESTORE_COLLECTION", "auth_accounts") or "auth_accounts"
             ),
             require_verification=get("AUTH_REQUIRE_VERIFICATION", "true").lower() not in _FALSE,
+            auth_firestore_cache_seconds=get_int("AUTH_FIRESTORE_CACHE_SECONDS", 60),
         )

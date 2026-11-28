@@ -22,11 +22,30 @@ AUTH_SYNC_TO_SIA=false
 # Registrasi guru dari halaman login diizinkan, tapi perlu verifikasi admin.
 AUTH_ALLOW_REGISTRATION=true
 AUTH_REQUIRE_VERIFICATION=true
+# Cache akun di memory (detik) agar polling sesi tidak memboroskan kuota baca.
+AUTH_FIRESTORE_CACHE_SECONDS=60
 ```
 
 Kredensial Firebase-nya **sama** dengan yang dipakai `safety_alerts`, jadi tidak
 perlu service account baru. Bedanya hanya koleksi yang dipakai (`auth_accounts`,
 bukan `safety_alerts`).
+
+### Kuota Firestore / error 429
+
+Dashboard memeriksa ulang sesi pada setiap request API. Karena telemetry
+di-poll tiap 2 detik, pemeriksaan ini **di-cache di memory** selama
+`AUTH_FIRESTORE_CACHE_SECONDS` (default 60 detik) supaya tidak menghabiskan kuota
+baca. Bila Firestore tetap mengembalikan `429 Quota exceeded`:
+
+- akun yang sudah pernah dibaca tetap dipakai maksimal **10 menit** (dashboard
+  tidak balik HTTP 500), lalu sistem **fail-closed** sampai Firestore pulih;
+- akun yang belum pernah dibaca tetap ditolak — cache tidak mengarang data;
+- sinkronisasi alert (`safety_alerts`) dijeda 5 menit sehingga tidak terjadi
+  badai retry yang memperparah kuota. Event tetap tersimpan di JSONL lokal.
+
+Bila kuota harian project habis, tunggu reset kuota Firebase atau naikkan paket
+Firestore. Naikkan `AUTH_FIRESTORE_CACHE_SECONDS` (mis. `300`) bila ingin
+mengurangi baca lebih jauh.
 
 ### Membuat akun admin pertama
 
