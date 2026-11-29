@@ -74,7 +74,9 @@ function proxyApi(req, res) {
 
 const server = http.createServer((req, res) => {
   // API ditangani lebih dulu, sebelum pencarian file statis.
-  if (req.url === '/api' || req.url.startsWith('/api/')) {
+  // /health ikut diproxy karena server Python punya alias healthcheck di sana.
+  const pathname = req.url.split('?')[0];
+  if (pathname === '/health' || pathname === '/api' || pathname.startsWith('/api/')) {
     proxyApi(req, res);
     return;
   }

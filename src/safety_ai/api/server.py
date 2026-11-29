@@ -151,6 +151,13 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
             "alerts": alert_store.stats(),
         }
 
+    # Alias untuk monitoring/healthcheck platform yang memakai /health (tanpa
+    # prefix /api). Tidak diautentikasi dan tidak membaca Firestore, sama seperti
+    # /api/health, supaya aman dipanggil berulang oleh Railway.
+    @api_app.get("/health", include_in_schema=False, summary="Alias /api/health")
+    async def health_alias():
+        return await health()
+
     @api_app.get("/api/stats", summary="Statistik sistem dan deteksi")
     async def system_stats(user=Depends(require_auth)):
         mem = psutil.virtual_memory()

@@ -6,7 +6,8 @@ statis untuk pengembangan lokal (sudah ada proxy `/api/*` ke `:8000`, tapi tetap
 tidak dipakai di produksi). `/api/health` **hanya** ada di server Python:
 bila Anda menjalankan `python -m http.server --directory web` atau membuka
 `http://localhost:3000/api/health`, hasilnya pasti **404**, bukan masalah
-Firebase. Cek `http://localhost:8000/api/health` (atau healthcheck Railway).
+Firebase. Cek `http://localhost:8000/api/health` — atau `/health`, alias yang
+sengaja ditambahkan untuk healthcheck. Keduanya sudah 200.
 
 ## 1. Build & start
 
@@ -114,7 +115,9 @@ mengarahkan `AUTH_LOCAL_DB_PATH` ke volume tersebut.
 
 ## 6. Healthcheck
 
-Railway → Settings → Healthcheck Path: `/api/health`.
+Railway → Settings → Healthcheck Path: `/health` (alias) atau `/api/health`.
+Keduanya balas `200` dan **tidak** membaca Firestore. Jangan pakai `/health`
+ke static server — endpoint hanya ada di proses Python.
 
 ## 7. Verifikasi cepat
 
