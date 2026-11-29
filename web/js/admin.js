@@ -1,6 +1,6 @@
 /**
- * Menu Manajemen Akun (khusus admin).
- * Akun guru dari halaman login akan muncul di sini dengan status "Menunggu".
+ * Halaman Manajemen Akun (khusus admin).
+ * Akun guru dari halaman login muncul di sini dengan status "Menunggu".
  */
 (function () {
   "use strict";
@@ -9,8 +9,6 @@
     return typeof getApiBaseUrl === "function" ? getApiBaseUrl() : window.location.origin;
   }
 
-  const menuButton = document.getElementById("btn-manage-accounts");
-  const modal = document.getElementById("modal-accounts");
   const tbody = document.getElementById("accounts-tbody");
   const messageBox = document.getElementById("account-message");
   const form = document.getElementById("admin-account-form");
@@ -34,7 +32,13 @@
     })[ch]);
   }
 
+  function setText(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  }
+
   function setMessage(text, ok = false) {
+    if (!messageBox) return;
     messageBox.textContent = text || "";
     messageBox.style.color = ok ? "var(--status-safe)" : "var(--status-danger)";
   }
@@ -56,18 +60,24 @@
       if (!response.ok) return;
       const data = await response.json();
       isAdmin = Boolean(data.user && data.user.role === "admin");
-      if (menuButton) menuButton.hidden = !isAdmin;
     } catch (e) {
-      // Sesi belum siap; biarkan menu tersembunyi.
+      // Sesi belum siap; biarkan aksi admin terkunci.
     }
   }
 
   function renderAccounts(items) {
-    if (!Array.isArray(items) || items.length === 0) {
+    const list = Array.isArray(items) ? items : [];
+    const active = list.filter((item) => Boolean(item.is_verified)).length;
+    setText("account-total", String(list.length));
+    setText("account-pending", String(list.length - active));
+    setText("account-active", String(active));
+
+    if (!tbody) return;
+    if (list.length === 0) {
       tbody.innerHTML = '<tr><td colspan="5">Belum ada akun.</td></tr>';
       return;
     }
-    tbody.innerHTML = items
+    tbody.innerHTML = list
       .map((item) => {
         const uid = escapeHtml(item.uid);
         const verified = Boolean(item.is_verified);
@@ -102,8 +112,11 @@
   }
 
   async function loadAccounts() {
-    if (!isAdmin) return;
-    tbody.innerHTML = '<tr><td colspan="5">Memuat akun...</td></tr>';
+    if (!isAdmin) {
+      setMessage("Hanya admin yang bisa melihat daftar akun.");
+      return;
+    }
+    if (tbody) tbody.innerHTML = '<tr><td colspan="5">Memuat akun...</td></tr>';
     try {
       const response = await apiFetch("/api/auth/accounts");
       if (!response.ok) {
@@ -115,20 +128,6 @@
     } catch (e) {
       setMessage("Tidak dapat memuat daftar akun.");
     }
-  }
-
-  function openAccountsModal() {
-    if (!isAdmin) {
-      setMessage("Hanya admin yang bisa mengelola akun.");
-      return;
-    }
-    modal.classList.add("open");
-    setMessage("");
-    loadAccounts();
-  }
-
-  function closeAccountsModal() {
-    modal.classList.remove("open");
   }
 
   async function setVerification(uid, verified) {
@@ -168,63 +167,68 @@
     }
   }
 
-  // Diekspos karena tombol di index.html memanggil fungsi lewat onclick.
-  window.openAccountsModal = openAccountsModal;
-  window.closeAccountsModal = closeAccountsModal;
+  // Dipakai tombol "Muat Ulang" di halaman akun.
   window.loadAccounts = loadAccounts;
 
   document.addEventListener("DOMContentLoaded", () => {
-    refreshIdentity().then(() => {
-      if (menuButton) {
-        menuButton.addEventListener("click", openAccountsModal);
-      }
+    document.addEventListener("safety:viewchange", (event) => {
+      if (event.detail && event.detail.view === "accounts") loadAccounts();
     });
 
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      setMessage("");
-      const payload = {
-        name: document.getElementById("admin-name").value.trim(),
-        email: document.getElementById("admin-email").value.trim(),
-        password: document.getElementById("admin-password").value,
-        role: document.getElementById("admin-role").value,
-      };
-      if (!payload.name || !payload.email || payload.password.length < 6) {
-        setMessage("Lengkapi nama, email, dan kata sandi minimal 6 karakter.");
-        return;
-      }
-      const button = document.getElementById("admin-create-btn");
-      button.disabled = true;
-      button.textContent = "Menyimpan...";
-      try {
-        const response = await apiFetch("/api/auth/admin/accounts", {
-          method: "POST",
-          body: JSON.stringify(payload),
-        });
-        if (!response.ok) {
-          setMessage(await errorMessage(response));
+    refreshIdentity().then(() => {
+      const accountsView = document.getElementById("view-accounts");
+      if (accountsView && !accountsView.hidden) loadAccounts();
+    });
+
+    if (form) {
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        setMessage("");
+        const payload = {
+          name: document.getElementById("admin-name").value.trim(),
+          email: document.getElementById("admin-email").value.trim(),
+          password: document.getElementById("admin-password").value,
+          role: document.getElementById("admin-role").value,
+        };
+        if (!payload.name || !payload.email || payload.password.length < 6) {
+          setMessage("Lengkapi nama, email, dan kata sandi minimal 6 karakter.");
           return;
         }
-        form.reset();
-        setMessage("Akun berhasil dibuat dan langsung aktif.", true);
-        loadAccounts();
-      } catch (e) {
-        setMessage("Gagal membuat akun.");
-      } finally {
-        button.disabled = false;
-        button.textContent = "+ Tambah Akun";
-      }
-    });
+        const button = document.getElementById("admin-create-btn");
+        button.disabled = true;
+        button.textContent = "Menyimpan...";
+        try {
+          const response = await apiFetch("/api/auth/admin/accounts", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+          if (!response.ok) {
+            setMessage(await errorMessage(response));
+            return;
+          }
+          form.reset();
+          setMessage("Akun berhasil dibuat dan langsung aktif.", true);
+          loadAccounts();
+        } catch (e) {
+          setMessage("Gagal membuat akun.");
+        } finally {
+          button.disabled = false;
+          button.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-users" /></svg> Tambah Akun';
+        }
+      });
+    }
 
-    tbody.addEventListener("click", (event) => {
-      const button = event.target.closest("button[data-action]");
-      if (!button) return;
-      const uid = button.getAttribute("data-uid");
-      const action = button.getAttribute("data-action");
-      if (!uid) return;
-      if (action === "verify") setVerification(uid, true);
-      else if (action === "unverify") setVerification(uid, false);
-      else if (action === "delete") deleteAccount(uid);
-    });
+    if (tbody) {
+      tbody.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-action]");
+        if (!button) return;
+        const uid = button.getAttribute("data-uid");
+        const action = button.getAttribute("data-action");
+        if (!uid) return;
+        if (action === "verify") setVerification(uid, true);
+        else if (action === "unverify") setVerification(uid, false);
+        else if (action === "delete") deleteAccount(uid);
+      });
+    }
   });
 })();

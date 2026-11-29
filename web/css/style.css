@@ -120,18 +120,12 @@ textarea:focus-visible {
   font-size: 0.95rem;
 }
 
-.nav-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  background: var(--primary);
-  color: #fff;
-  text-decoration: none;
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 0.5rem 0.95rem;
-  border-radius: 9999px;
-  box-shadow: 0 4px 12px rgba(107, 63, 196, 0.3);
+.nav-caption {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding-left: 0.6rem;
+  border-left: 1px solid var(--border-color);
 }
 
 .status-pill {
@@ -245,51 +239,190 @@ textarea:focus-visible {
 }
 
 .menu-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   width: 100%;
   text-align: left;
   background: none;
   border: none;
   color: var(--ink);
+  font: inherit;
   font-size: 0.8rem;
   font-weight: 500;
   padding: 0.6rem 0.75rem;
   border-radius: 8px;
+  cursor: pointer;
 }
 
-.menu-item:hover {
+.menu-item .ic {
+  width: 15px;
+  height: 15px;
+  color: var(--primary);
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
   background: var(--primary-soft);
 }
 
-/* app.js mengubah warna tombol ini jadi putih; paksa tetap terbaca di latar terang */
-#btn-toggle-audio {
-  color: var(--ink) !important;
+.menu-item.is-muted {
+  color: var(--text-muted);
 }
 
 /* ==========================================================================
-   LAYOUT HALAMAN — komposisi dashboard padat (8px rhythm), bukan full-bleed
+   LAYOUT HALAMAN — shell dengan sidebar navigasi (8px rhythm, teks-first)
    ========================================================================== */
-.page {
-  width: min(100%, 1360px);
+.app-shell {
+  width: min(100%, 1440px);
   margin: 0 auto;
-  padding: 1.5rem 1.5rem 2.5rem;
+  padding: 1.25rem 1.5rem 2.5rem;
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.sidebar {
+  position: sticky;
+  top: 84px;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  align-items: stretch;
+  gap: 0.75rem;
+  padding: 0.85rem 0.7rem;
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+}
+
+.sidebar-label {
+  margin: 0 0.45rem;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.side-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.side-nav {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.side-nav .ic {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+.side-nav:hover {
+  background: var(--bg-main);
+  color: var(--ink);
+}
+
+.side-nav.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.side-nav.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--primary);
+}
+
+.side-nav:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.sidebar-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.7rem 0.45rem 0;
+  border-top: 1px solid var(--border-color);
+}
+
+.sidebar-foot span {
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.sidebar-foot small {
+  font-size: 0.64rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.page {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.page-head .btn-sm {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .dashboard-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 288px;
-  gap: 1.5rem;
+  gap: 1.25rem;
   align-items: start;
 }
 
 .col-main {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
   min-width: 0;
 }
 
@@ -298,6 +431,46 @@ textarea:focus-visible {
   flex-direction: column;
   gap: 1rem;
   min-width: 0;
+}
+
+@media (max-width: 1180px) {
+  .app-shell {
+    grid-template-columns: 190px minmax(0, 1fr);
+    padding-inline: 1rem;
+  }
+}
+
+@media (max-width: 1000px) {
+  .app-shell {
+    display: block;
+    padding: 1rem;
+  }
+
+  .sidebar {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    padding: 0.5rem;
+  }
+
+  .sidebar-label,
+  .sidebar-foot {
+    display: none;
+  }
+
+  .side-nav-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .side-nav {
+    width: auto;
+    min-height: 36px;
+    padding: 0.45rem 0.8rem;
+  }
 }
 
 @media (max-width: 1100px) {
@@ -316,13 +489,33 @@ textarea:focus-visible {
 }
 
 @media (max-width: 680px) {
+  .app-shell {
+    padding: 0.75rem;
+  }
+
   .page {
-    padding: 1rem 0.75rem 2rem;
+    gap: 1rem;
+  }
+
+  .view {
+    gap: 1rem;
+  }
+
+  .dashboard-grid {
     gap: 1rem;
   }
 
   .col-side {
     grid-template-columns: 1fr;
+  }
+
+  .page-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .side-nav {
+    min-height: 40px;
   }
 
   .user-text {
@@ -443,15 +636,6 @@ textarea:focus-visible {
   display: block;
 }
 
-.video-top-left {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  display: flex;
-  gap: 0.4rem;
-  z-index: 5;
-}
-
 .video-bottom-right {
   position: absolute;
   bottom: 12px;
@@ -459,18 +643,6 @@ textarea:focus-visible {
   display: flex;
   gap: 0.4rem;
   z-index: 5;
-}
-
-.pill-dark {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  background: #1b1b1f;
-  color: #fff;
-  font-size: 0.62rem;
-  font-weight: 700;
-  padding: 0.35rem 0.75rem;
-  border-radius: 9999px;
 }
 
 .rec-dot {
@@ -500,41 +672,13 @@ textarea:focus-visible {
   border-color: var(--primary);
 }
 
+.pill-light:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .pill-light .ic {
   color: var(--primary);
-}
-
-/* Status kamera (diisi app.js) */
-.cam-status-pill {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 5;
-  font-size: 0.62rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  padding: 0.35rem 0.75rem;
-  border-radius: 9999px;
-}
-
-.status-safe-pill {
-  background: var(--status-safe-bg);
-  color: var(--status-safe);
-}
-
-.status-warning-pill {
-  background: var(--status-warning-bg);
-  color: var(--status-warning);
-}
-
-.status-danger-pill {
-  background: var(--status-danger-bg);
-  color: var(--status-danger);
-  animation: pulse 1.5s infinite;
-}
-
-.cam-pane.camera-off .cam-status-pill {
-  display: none;
 }
 
 /* Overlay frame: alasan mati ditulis eksplisit, bukan sekadar "offline". */
@@ -756,27 +900,36 @@ textarea:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.status-card {
+/* Kelola Kamera: satu tempat untuk status, jadwal, dan aksi. */
+.manage-card {
   padding: 1rem;
 }
 
-.status-card-head {
+.manage-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.5rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
 }
 
-.status-card-head h2 {
+.manage-head h2 {
   font-size: 0.9rem;
   font-weight: 800;
+}
+
+.manage-head p {
+  margin: 0.2rem 0 0;
+  font-size: 0.66rem;
+  color: var(--text-muted);
+  line-height: 1.4;
 }
 
 .status-live {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  flex: 0 0 auto;
   font-size: 0.62rem;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -794,14 +947,6 @@ textarea:focus-visible {
 .status-live.is-idle .rec-dot {
   animation: none;
   background: var(--text-muted);
-}
-
-.camera-status-row {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  padding: 0.7rem 0;
-  border-top: 1px solid var(--border-color);
 }
 
 .status-mark {
@@ -822,63 +967,111 @@ textarea:focus-visible {
   box-shadow: 0 0 0 3px var(--status-danger-bg);
 }
 
-.status-copy {
-  flex: 1 1 auto;
-  min-width: 0;
+.manage-cam {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border-color);
 }
 
-.status-copy b {
+.manage-cam-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+
+.manage-cam-head .status-mark {
+  margin-top: 0.2rem;
+}
+
+.manage-cam-head b {
   display: block;
   font-size: 0.78rem;
   font-weight: 700;
 }
 
-.status-copy small {
+.manage-cam-head small {
   display: block;
+  margin-top: 0.15rem;
   font-size: 0.68rem;
   color: var(--text-secondary);
   line-height: 1.35;
 }
 
-.status-actions {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.25rem;
+.manage-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0.7rem 0;
 }
 
-.status-control {
-  flex: 0 0 auto;
+.manage-meta div {
+  min-width: 0;
+}
+
+.manage-meta dt {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.manage-meta dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.68rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.manage-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.manage-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
   min-height: 32px;
-  padding: 0.35rem 0.6rem;
+  padding: 0.35rem 0.5rem;
   border: 1px solid var(--border-light);
   border-radius: 8px;
   background: #fff;
   color: var(--ink);
+  font: inherit;
   font-size: 0.66rem;
   font-weight: 700;
+  cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
 }
 
-.status-control:hover {
+.manage-btn .ic {
+  width: 13px;
+  height: 13px;
+  color: var(--primary);
+}
+
+.manage-btn:hover {
   background: var(--primary-soft);
   border-color: var(--primary-line);
 }
 
-.status-reset {
-  border: 0;
+.manage-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.manage-btn.cam-reset {
+  border-color: transparent;
   background: transparent;
   color: var(--primary);
-  font-size: 0.62rem;
-  font-weight: 600;
-  padding: 0.1rem 0.2rem;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.status-note {
-  margin-top: 0.5rem;
+.manage-note {
+  margin: 0.5rem 0 0;
   padding-top: 0.7rem;
   border-top: 1px solid var(--border-color);
   font-size: 0.66rem;
@@ -891,33 +1084,9 @@ textarea:focus-visible {
     width: 100%;
   }
 
-  .status-control {
+  .manage-btn {
     min-height: 44px;
   }
-}
-
-.cam-control-pill {
-  position: absolute;
-  top: 52px;
-  right: 14px;
-  z-index: 5;
-  padding: 0.25rem 0.55rem;
-  border-radius: 999px;
-  background: rgba(16, 185, 129, 0.9);
-  color: #fff;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.cam-control-pill.is-off {
-  background: rgba(224, 51, 74, 0.92);
-}
-
-.status-offline-pill {
-  background: rgba(224, 51, 74, 0.16);
-  color: var(--status-danger);
-  border-color: var(--status-danger);
 }
 
 /* ==========================================================================
@@ -1212,9 +1381,26 @@ textarea:focus-visible {
   transition: all 0.2s;
 }
 
+.btn-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
 .btn-sm:hover {
   border-color: var(--primary);
   color: var(--primary);
+}
+
+.btn-sm:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.btn-sm .ic {
+  width: 14px;
+  height: 14px;
 }
 
 .btn-primary {
@@ -1244,7 +1430,83 @@ textarea:focus-visible {
   display: none !important;
 }
 
-/* Manajemen akun (admin) */
+/* Halaman manajemen akun (admin) */
+.account-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.account-create-card,
+.account-list-card {
+  padding: 1.25rem;
+}
+
+.account-section-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.account-section-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.account-section-head h2 {
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.account-section-head p {
+  margin: 0.15rem 0 0;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.account-section-head .account-refresh {
+  margin-left: auto;
+}
+
+.account-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.account-summary div {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-main);
+}
+
+.account-summary small {
+  display: block;
+  font-size: 0.62rem;
+  color: var(--text-secondary);
+}
+
+.account-summary b {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-summary b.red {
+  color: var(--status-danger);
+}
+
 .account-form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1307,9 +1569,30 @@ textarea:focus-visible {
   color: var(--status-danger);
 }
 
+@media (max-width: 900px) {
+  .account-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 600px) {
+  .account-create-card,
+  .account-list-card {
+    padding: 1rem;
+  }
+
   .account-form-grid {
     grid-template-columns: 1fr;
+  }
+
+  .account-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .account-table th,
+  .account-table td {
+    padding: 0.45rem 0.35rem;
+    font-size: 0.7rem;
   }
 }
 
@@ -1335,6 +1618,44 @@ textarea:focus-visible {
   background: var(--status-warning);
   color: #fff;
   border-color: var(--status-warning);
+}
+
+/* Playback rekaman kamera */
+.playback-box {
+  max-width: 760px;
+}
+
+.playback-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.playback-controls .form-group {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.playback-camera {
+  flex: 0 0 auto;
+  padding-bottom: 0.55rem;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.playback-video {
+  display: block;
+  width: 100%;
+  max-height: min(58vh, 520px);
+  border-radius: 12px;
+  background: #120c24;
+}
+
+.playback-status {
+  margin: 0.6rem 0 0;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
 }
 
 /* ==========================================================================
@@ -1475,7 +1796,7 @@ textarea:focus-visible {
   transform: translate(-50%, 0);
 }
 
-/* --- Kontrol sumber & ROI (tambahan) --- */
+/* --- Kontrol frame: layar penuh & foto --- */
 .video-bottom-right {
   flex-wrap: wrap;
   justify-content: flex-end;

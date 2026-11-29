@@ -169,9 +169,23 @@
       border: 0;
       background: transparent;
       cursor: pointer;
-      font-size: 18px;
       color: var(--text-muted);
       padding: 6px 8px;
+    }
+
+    .login-eye svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .login-eye:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
     }
 
     .login-error {
@@ -332,7 +346,7 @@
             <div class="login-input-wrap">
               <input class="login-input" id="login-password" name="password" type="password"
                 placeholder="Masukkan kata sandi" autocomplete="current-password" required>
-              <button class="login-eye" id="login-toggle-password" type="button" aria-label="Tampilkan kata sandi">👁</button>
+              <button class="login-eye" id="login-toggle-password" type="button" aria-label="Tampilkan kata sandi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
             </div>
           </div>
           <button class="login-submit" id="login-submit" type="submit">Masuk</button>
@@ -375,7 +389,7 @@
             <div class="login-input-wrap">
               <input class="login-input" id="register-password" name="password" type="password"
                 placeholder="Buat kata sandi" autocomplete="new-password" required minlength="6">
-              <button class="login-eye" id="register-toggle-password" type="button" aria-label="Tampilkan kata sandi">👁</button>
+              <button class="login-eye" id="register-toggle-password" type="button" aria-label="Tampilkan kata sandi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
             </div>
           </div>
           <button class="login-submit" id="register-submit" type="submit">Kirim Pendaftaran</button>

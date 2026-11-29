@@ -82,6 +82,10 @@ Frontend memakai `fetch(..., { credentials: "include" })` dan `new EventSource(u
 | `/api/cameras/{camera_id}/control` | `POST` | Atur `mode`: `auto` (ikuti jadwal), `off` (mati manual), `on` (override admin di luar jadwal). Field lama `enabled` masih diterima: `false` = `off`, `true` = `auto` |
 | `/api/cameras/{camera_id}/stream` | `GET` | Aliran video MJPEG (`multipart/x-mixed-replace`) dengan anotasi; 403 bila kamera mati |
 | `/api/cameras/{camera_id}/frame` | `GET` | Frame JPEG terbaru; 403 bila kamera mati |
+| `/api/cameras/{camera_id}/source` | `GET` / `POST` | Lihat/ganti sumber kamera (`file`, `webcam`, `rtsp`, `browser`) |
+| `/api/cameras/{camera_id}/roi` | `GET` / `POST` | Lihat/simpan poligon ROI safe zone (kamera gerbang) |
+| `/api/sources/videos` | `GET` | Daftar file video di `data/raw` dan `data` untuk sumber & playback |
+| `/api/playback/videos/{path}` | `GET` | Putar file rekaman; path dibatasi hanya di dalam `data/raw` atau `data` |
 
 Aturan kontrol kamera:
 
@@ -180,7 +184,9 @@ Website akan otomatis terhubung ke API di `http://localhost:8000`. Jika URL API 
 
 ## 5. Fitur Interaktif Web Dashboard
 
+- **Navigasi Halaman**: Sidebar berisi **Dashboard** dan **Manajemen Akun** (hanya admin). Perpindahan memakai hash `#dashboard` / `#accounts` tanpa reload dan tanpa mengubah sesi cookie.
 - **Audio Chime Otomatis**: Menghasilkan suara peringatan lembut untuk Level 1 dan suara alarm bahaya untuk Level 2 menggunakan Web Audio API murni (tanpa file mp3 eksternal).
 - **Verifikasi Insiden**: Guru dapat mengklik tombol "Periksa" pada kartu alert untuk melihat snapshot resolusi penuh, memasukkan nama guru piket, catatan penanganan, dan memilih status (*Verifikasi Valid / Alarm Palsu / Selesai*).
-- **Kontrol Kamera**: Admin dan guru dapat mematikan/menyalakan tiap kamera dari tombol di atas video. Status tersimpan di Firestore sehingga tetap berlaku setelah logout/login ulang. Mati manual mengalahkan jadwal; pengguna lain tidak bisa membuka stream/frame kamera yang mati.
-- **Jadwal Kamera Kelas**: Otomatis hanya aktif 06.00–13.00 WIB. Kamera gerbang aktif 24 jam. Badge di video menampilkan alasan `DIMATIKAN` atau `DI LUAR JADWAL`.
+- **Kelola Kamera**: Panel kanan dashboard berisi status, mode, jadwal, tombol nyalakan/matikan, **Ikuti jadwal**, **Playback**, **Sumber**, serta **ROI Gerbang**. Status tersimpan di Firestore sehingga tetap berlaku setelah logout/login ulang. Mati manual mengalahkan jadwal; pengguna lain tidak bisa membuka stream/frame kamera yang mati.
+- **Jadwal Kamera Kelas**: Otomatis hanya aktif 06.00–13.00 WIB. Kamera gerbang aktif 24 jam. Frame hanya menampilkan video, overlay alasan mati, layar penuh, dan foto — tanpa badge alert di pojok frame.
+- **Playback Rekaman**: Memutar file video dari `data/raw` / `data` melalui endpoint yang membatasi akses hanya pada folder tersebut.

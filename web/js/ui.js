@@ -61,11 +61,7 @@
         });
     }
 
-    // ---------- Tombol statis ----------
-    document.querySelectorAll('[data-action="playback"]').forEach((b) =>
-        b.addEventListener("click", () => showToast("Fitur playback belum tersedia."))
-    );
-
+    // ---------- Mode landscape HP ----------
     const landscape = document.getElementById("link-landscape");
     if (landscape) {
         landscape.addEventListener("click", (e) => {

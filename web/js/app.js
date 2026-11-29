@@ -39,6 +39,16 @@ function formatWibTime(iso) {
   }).format(d) + " WIB";
 }
 
+function scheduleTextOf(cam) {
+  if (!cam || !cam.schedule) return "24 jam";
+  return String(cam.schedule).replace("Asia/Jakarta", "WIB");
+}
+
+function modeLabelOf(mode) {
+  const labels = { auto: "Ikuti jadwal", off: "Mati manual", on: "Aktif manual" };
+  return labels[mode] || "—";
+}
+
 // ==========================================================================
 // Autentikasi (cookie HttpOnly, sama untuk REST, MJPEG, dan SSE)
 // ==========================================================================
@@ -336,12 +346,10 @@ async function updateTelemetry() {
         setText("fps-kelas", `${cam.fps.toFixed(1)} FPS`);
         setText("lat-kelas", `${cam.latency_ms.toFixed(0)} ms`);
         setText("tracks-kelas", `${cam.tracks_count} Orang`);
-        updateCameraStatusBadge("badge-status-kelas", cam);
       } else if (cam.camera_id === "cam_gerbang") {
         setText("fps-gerbang", `${cam.fps.toFixed(1)} FPS`);
         setText("lat-gerbang", `${cam.latency_ms.toFixed(0)} ms`);
         setText("tracks-gerbang", `${cam.tracks_count} Orang`);
-        updateCameraStatusBadge("badge-status-gerbang", cam);
       }
       updateCameraControl(cam);
     });
@@ -366,6 +374,7 @@ function updateCameraControl(cam) {
   const inSchedule = cam.in_schedule !== false;
   const active = cam.active !== false;
   const reason = cam.reason || "";
+  const scheduleText = scheduleTextOf(cam);
   const canControl = Boolean(currentUser && ["admin", "guru"].includes(currentUser.role));
   const isAdmin = currentUser?.role === "admin";
 
@@ -373,42 +382,35 @@ function updateCameraControl(cam) {
   if (mode === "off") {
     statusText = "MATI · manual";
   } else if (mode === "on") {
-    statusText = "AKTIF · manual (di luar jadwal)";
+    statusText = "AKTIF · manual di luar jadwal";
   } else if (!active && reason === "jadwal") {
-    statusText = `MATI · jadwal ${cam.schedule || ""}`.trim();
+    statusText = `MATI · jadwal ${scheduleText}`.trim();
   } else {
-    statusText = `AKTIF · ${cam.schedule || "24 jam"}`;
+    statusText = `AKTIF · ${scheduleText}`;
   }
 
-  const infoEl = document.getElementById(`control-info-${suffix}`);
-  if (infoEl) {
-    infoEl.hidden = false;
-    infoEl.textContent = statusText;
-    infoEl.className = `cam-control-pill${active ? "" : " is-off"}`;
-  }
-
-  const sideText = document.getElementById(`side-status-${suffix}`);
-  if (sideText) sideText.textContent = statusText;
+  setText(`side-status-${suffix}`, statusText);
+  setText(`mode-${suffix}`, modeLabelOf(mode));
+  setText(`schedule-${suffix}`, scheduleText);
   const sideDot = document.getElementById(`side-dot-${suffix}`);
   if (sideDot) sideDot.className = `status-mark ${active ? "is-on" : "is-off"}`;
 
   // Di luar jadwal hanya admin yang boleh meng-override; guru melihat status saja.
   const needsOverride = !inSchedule && mode !== "on";
   document.querySelectorAll(`.cam-control[data-cam="${cameraId}"]`).forEach((btn) => {
-    const short = btn.classList.contains("status-control");
     btn.hidden = !canControl || (needsOverride && !isAdmin);
 
     if (mode === "on") {
       btn.dataset.mode = "off";
-      btn.textContent = short ? "Matikan" : "Matikan Kamera";
-    } else if (!active || (mode === "off" && needsOverride)) {
+      btn.textContent = "Matikan Kamera";
+    } else if (!active || mode === "off") {
       btn.dataset.mode = needsOverride ? "on" : "auto";
       btn.textContent = needsOverride
         ? (isAdmin ? "Nyalakan (override)" : "Menunggu jadwal")
-        : short ? "Nyalakan" : "Nyalakan Kamera";
+        : "Nyalakan Kamera";
     } else {
       btn.dataset.mode = "off";
-      btn.textContent = short ? "Matikan" : "Matikan Kamera";
+      btn.textContent = "Matikan Kamera";
     }
     btn.dataset.enabled = String(mode !== "off");
   });
@@ -430,7 +432,6 @@ function renderCameraOverlay(suffix) {
   const titleEl = document.getElementById(`offline-title-${suffix}`);
   const detailEl = document.getElementById(`offline-detail-${suffix}`);
   const iconEl = pane.querySelector(".offline-icon use");
-  const actionEl = document.getElementById(`offline-action-${suffix}`);
   const retryEl = document.getElementById(`offline-retry-${suffix}`);
 
   const active = cam ? cam.active !== false : true;
@@ -456,7 +457,7 @@ function renderCameraOverlay(suffix) {
       icon = "#i-ban";
     } else {
       title = "Di luar jadwal aktif";
-      const schedule = cam?.schedule || "06:00–13:00 WIB";
+      const schedule = scheduleTextOf(cam);
       const start = cam?.schedule_start ? ` pukul ${cam.schedule_start} WIB` : "";
       detail = `Jadwal ${schedule}. Frame tidak diproses otomatis; AI kembali aktif${start}.`;
       icon = "#i-calendar";
@@ -467,7 +468,6 @@ function renderCameraOverlay(suffix) {
   if (detailEl) detailEl.textContent = detail;
   if (iconEl) iconEl.setAttribute("href", icon);
   if (retryEl) retryEl.hidden = !(active && streamError);
-  if (actionEl && active) actionEl.hidden = true;
 }
 
 async function toggleCameraControl(cameraId, mode) {
@@ -496,44 +496,6 @@ async function toggleCameraControl(cameraId, mode) {
     renderCameraOverlay(cameraSuffix(cameraId));
   } catch (e) {
     showToast(`Gagal mengubah kamera: ${e.message}`);
-  }
-}
-
-function updateCameraStatusBadge(elementId, cam) {
-  const el = document.getElementById(elementId);
-  if (!el) return;
-
-  // Kamera mati / override lebih penting dari status deteksi.
-  if (cam.active === false || cam.enabled === false) {
-    const label = cam.reason === "manual" ? "MATI · MANUAL" : "MATI · JADWAL";
-    el.className = "cam-status-pill status-offline-pill";
-    el.textContent = label;
-    return;
-  }
-  if (cam.mode === "on") {
-    el.className = "cam-status-pill status-safe-pill";
-    el.textContent = "AKTIF · MANUAL";
-    return;
-  }
-
-  const tracks = cam.tracks || [];
-  let isDanger = false;
-  let isWarning = false;
-
-  for (const t of tracks) {
-    if (["CONFIRMED", "BREACH"].includes(t.state)) isDanger = true;
-    if (["SUSPECTED", "DROPPING", "WARNING", "PENDING"].includes(t.state)) isWarning = true;
-  }
-
-  if (isDanger) {
-    el.className = "cam-status-pill status-danger-pill";
-    el.textContent = cam.camera_id === "cam_kelas_a" ? "JATUH TERKONFIRMASI!" : "PELANGGARAN ZONA!";
-  } else if (isWarning) {
-    el.className = "cam-status-pill status-warning-pill";
-    el.textContent = cam.camera_id === "cam_kelas_a" ? "TERDUGA JATUH" : "PERINGATAN BATAS";
-  } else {
-    el.className = "cam-status-pill status-safe-pill";
-    el.textContent = "AMAN / NORMAL";
   }
 }
 
@@ -1155,7 +1117,87 @@ window.addEventListener("resize", () => {
 });
 
 // ==========================================================================
-// Helper Controls (Fullscreen, Snapshot, Mute, Trigger Test)
+// Playback rekaman (dipanggil dari panel Kelola Kamera)
+// ==========================================================================
+let playbackCameraId = null;
+
+function openPlaybackModal(cameraId) {
+  playbackCameraId = cameraId;
+  const title = cameraId === CAMERA_IDS.kelas
+    ? "Playback Kamera Kelas A"
+    : "Playback Kamera Gerbang";
+  setText("playback-title", title);
+  setText("playback-camera", cameraId);
+
+  const select = document.getElementById("playback-file");
+  const video = document.getElementById("playback-video");
+  if (select) select.innerHTML = '<option value="">Memuat daftar file...</option>';
+  if (video) {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  }
+  setText("playback-status", "Memuat daftar file rekaman...");
+  document.getElementById("modal-playback")?.classList.add("open");
+  loadPlaybackFiles();
+}
+
+function closePlaybackModal() {
+  const video = document.getElementById("playback-video");
+  if (video) {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  }
+  document.getElementById("modal-playback")?.classList.remove("open");
+  playbackCameraId = null;
+}
+
+async function loadPlaybackFiles() {
+  const select = document.getElementById("playback-file");
+  if (!select) return;
+  try {
+    const res = await apiFetch(`${API_BASE}/api/sources/videos`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const items = Array.isArray(data.items) ? data.items : [];
+    if (!items.length) {
+      select.innerHTML = '<option value="">Tidak ada video di server</option>';
+      setText("playback-status", "Belum ada file video di folder data/raw.");
+      return;
+    }
+    select.innerHTML = items
+      .map((item) => {
+        const path = String(item.path || "");
+        const name = String(item.name || path);
+        return `<option value="${escapeHtml(path)}">${escapeHtml(name)}</option>`;
+      })
+      .join("");
+    setText("playback-status", `${items.length} file tersedia. Video diputar otomatis saat dipilih.`);
+    playSelectedVideo();
+  } catch (e) {
+    select.innerHTML = '<option value="">Gagal memuat daftar</option>';
+    setText("playback-status", `Gagal memuat daftar video: ${e.message}`);
+  }
+}
+
+function playSelectedVideo() {
+  const select = document.getElementById("playback-file");
+  const video = document.getElementById("playback-video");
+  const path = select?.value;
+  if (!video || !path) {
+    setText("playback-status", "Pilih file rekaman untuk diputar.");
+    return;
+  }
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  video.src = `${API_BASE}/api/playback/videos/${encoded}`;
+  video.load();
+  video.play().catch(() => {});
+  setText("playback-status", `Memutar ${path.split("/").pop()}...`);
+}
+
+// ==========================================================================
+// Helper Controls (Fullscreen, Snapshot, Audio)
 // ==========================================================================
 function toggleFullscreen(elementId) {
   const el = document.getElementById(elementId);
@@ -1174,10 +1216,11 @@ function downloadSnapshot(cameraId) {
 function toggleAudio() {
   soundEnabled = !soundEnabled;
   const btn = document.getElementById("btn-toggle-audio");
-  if (btn) {
-    btn.innerHTML = soundEnabled ? "🔔 Audio: Aktif" : "🔕 Audio: Senyap";
-    btn.style.color = soundEnabled ? "#fff" : "var(--text-muted)";
-  }
+  if (!btn) return;
+  const icon = soundEnabled ? "i-bell" : "i-bell-off";
+  const label = soundEnabled ? "Audio: Aktif" : "Audio: Senyap";
+  btn.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#${icon}" /></svg><span>${label}</span>`;
+  btn.classList.toggle("is-muted", !soundEnabled);
 }
 
 function setText(id, text) {
@@ -1233,6 +1276,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.querySelectorAll("[data-retry]").forEach((btn) => {
     btn.addEventListener("click", () => refreshCameraStream(btn.dataset.retry));
+  });
+
+  document.querySelectorAll("[data-playback]").forEach((btn) => {
+    btn.addEventListener("click", () => openPlaybackModal(btn.dataset.playback));
+  });
+  document.querySelectorAll("[data-source]").forEach((btn) => {
+    btn.addEventListener("click", () => openSourceModal(btn.dataset.source));
+  });
+  document.querySelectorAll("[data-roi]").forEach((btn) => {
+    btn.addEventListener("click", () => openRoiModal(btn.dataset.roi));
   });
 
   // Tombol Audio Mute Toggle

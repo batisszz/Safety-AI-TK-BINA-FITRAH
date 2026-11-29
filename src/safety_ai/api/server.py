@@ -35,6 +35,7 @@ from .alerts import EventBroadcaster
 from .auth import configure_auth, current_user, require_auth
 from .camera_controls import resolve_mode
 from .auth_routes import router as auth_router
+from .playback import VIDEO_MEDIA_TYPES, resolve_playback_path
 from .streamer import CameraManager
 
 # Global state
@@ -453,6 +454,18 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
                 return FileResponse(str(p), media_type="image/jpeg")
 
         raise HTTPException(status_code=404, detail="Snapshot tidak ditemukan")
+
+    @api_app.get("/api/playback/videos/{video_path:path}", summary="Putar file rekaman kamera")
+    async def get_playback_video(video_path: str, user=Depends(require_auth)):
+        # Hanya file video di dalam data/raw atau data yang boleh diputar.
+        target = resolve_playback_path(
+            video_path,
+            [Path("data/raw"), Path("data")],
+        )
+        if target is None:
+            raise HTTPException(status_code=404, detail="Video tidak ditemukan")
+        media_type = VIDEO_MEDIA_TYPES.get(target.suffix.lower(), "application/octet-stream")
+        return FileResponse(str(target), media_type=media_type)
 
     # Endpoint uji alert (fall/zona) sengaja dihapus: notifikasi hanya boleh
     # berasal dari deteksi AI nyata, bukan simulasi dari dashboard.

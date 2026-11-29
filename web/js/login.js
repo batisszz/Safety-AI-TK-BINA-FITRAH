@@ -15,6 +15,11 @@
   const loginSubmit = document.getElementById("login-submit");
   const registerSubmit = document.getElementById("register-submit");
 
+  const EYE_ICON =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF_ICON =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><path d="m3 3 18 18"/></svg>';
+
   function safeNext() {
     const value = new URLSearchParams(window.location.search).get("next") || "/";
     // Hanya izinkan path lokal agar tidak menjadi open redirect.
@@ -90,7 +95,8 @@
     button.addEventListener("click", () => {
       const visible = input.type === "text";
       input.type = visible ? "password" : "text";
-      button.textContent = visible ? "👁" : "🙈";
+      button.innerHTML = visible ? EYE_ICON : EYE_OFF_ICON;
+      button.setAttribute("aria-label", visible ? "Tampilkan kata sandi" : "Sembunyikan kata sandi");
     });
   }
 
