@@ -215,11 +215,21 @@ textarea:focus-visible {
   font-size: 0.8rem;
 }
 
+.user-pill {
+  cursor: pointer;
+}
+
 .chev {
   color: var(--text-muted);
   font-size: 0.9rem;
+  transition: transform 0.18s ease;
 }
 
+.user-pill[aria-expanded="true"] .chev {
+  transform: rotate(180deg);
+}
+
+/* Dropdown akun: animate masuk dari atas, bukan efek tekan seperti tombol lain. */
 .user-dropdown {
   position: absolute;
   right: 0;
@@ -230,12 +240,20 @@ textarea:focus-visible {
   border-radius: 14px;
   box-shadow: 0 12px 32px rgba(40, 20, 80, 0.14);
   padding: 0.4rem;
-  display: none;
   z-index: 60;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-8px) scale(0.98);
+  transform-origin: top right;
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
 }
 
 .user-dropdown.open {
-  display: block;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
 }
 
 .menu-item {
@@ -1857,7 +1875,6 @@ select.form-control {
    ========================================================================== */
 :is(
   .nav-menu-btn,
-  .user-pill,
   .menu-item,
   .sidebar-close,
   .side-nav,
@@ -1875,7 +1892,6 @@ select.form-control {
 
 :is(
   .nav-menu-btn,
-  .user-pill,
   .menu-item,
   .sidebar-close,
   .side-nav,
@@ -1900,7 +1916,6 @@ select.form-control {
 
   :is(
     .nav-menu-btn,
-    .user-pill,
     .menu-item,
     .sidebar-close,
     .side-nav,
