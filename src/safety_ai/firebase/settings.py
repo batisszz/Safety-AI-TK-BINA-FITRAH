@@ -16,6 +16,13 @@ _FALSE = {"0", "false", "no", "off"}
 _BACKENDS = {"firestore", "realtime", "both"}
 
 
+def _get_int(env: Mapping[str, str], name: str, default: int) -> int:
+    try:
+        return int((env.get(name) or "").strip() or default)
+    except ValueError:
+        return default
+
+
 @dataclass(frozen=True)
 class FirebaseSettings:
     enabled: bool
@@ -26,6 +33,9 @@ class FirebaseSettings:
     database_url: Optional[str] = None
     credential_path: Optional[str] = None   # GOOGLE_APPLICATION_CREDENTIALS
     credential_json: Optional[str] = None   # FIREBASE_SERVICE_ACCOUNT_JSON
+    # Cache hasil baca safety_alerts (detik). Dashboard polling tidak perlu
+    # meng-query Firestore pada setiap request. 0 = nonaktif.
+    alert_cache_seconds: int = 30
 
     @property
     def use_firestore(self) -> bool:
@@ -63,4 +73,5 @@ class FirebaseSettings:
             database_url=(env.get("FIREBASE_DATABASE_URL") or "").strip() or None,
             credential_path=cred_path,
             credential_json=cred_json,
+            alert_cache_seconds=_get_int(env, "FIREBASE_ALERT_CACHE_SECONDS", 300),
         )

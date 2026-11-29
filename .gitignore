@@ -39,6 +39,9 @@ data/auth/
 __pycache__/
 *.pyc
 
+# Temp pytest (mis. saat drive C penuh)
+.pytest_tmp/
+
 # Rahasia: jangan pernah commit .env / service account
 .env
 .env.*

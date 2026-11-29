@@ -119,21 +119,56 @@ class FirebaseAlertStore:
     """Cache lokal + sinkronisasi Firebase dengan antarmuka ``AlertStore``."""
 
     def __init__(self, local: AlertStore, backend: AlertBackend,
-                 *, history_limit: int = 1000):
+                 *, history_limit: int = 200, remote_cache_seconds: int = 300):
         self.local = local
         self.backend = backend
         self.history_limit = history_limit
+        self.remote_cache_seconds = max(0, int(remote_cache_seconds))
         self.writer = FirebaseWriter(backend)
 
-    def _merged(self, limit: int) -> list[dict[str, Any]]:
+        # Snapshot safety_alerts dari Firestore. Tanpa cache, setiap request
+        # dashboard (telemetry 2 detik) meng-stream seluruh koleksi -> puluhan
+        # ribu read/hari. Cache ini dipakai bersama semua endpoint baca.
+        self._remote_lock = threading.Lock()
+        self._remote: list[dict[str, Any]] = []
+        self._remote_at = 0.0
+
+    def _remote_all(self, limit: int) -> list[dict[str, Any]]:
+        """Baca Firestore paling banyak sekali per ``remote_cache_seconds``."""
+        if self.remote_cache_seconds <= 0:
+            try:
+                return self.backend.get_all(limit=limit)
+            except Exception as exc:
+                warn(f"gagal membaca safety_alerts dari Firebase: {exc}")
+                return []
+        with self._remote_lock:
+            fresh = self._remote and (time.monotonic() - self._remote_at) <= self.remote_cache_seconds
+            if fresh:
+                return list(self._remote[:limit])
         try:
-            remote = self.backend.get_all(limit=limit)
+            remote = self.backend.get_all(limit=max(limit, self.history_limit))
         except Exception as exc:
             warn(f"gagal membaca safety_alerts dari Firebase: {exc}")
-            remote = []
+            with self._remote_lock:
+                return list(self._remote[:limit])  # pakai snapshot terakhir bila ada
+        with self._remote_lock:
+            self._remote = list(remote)
+            self._remote_at = time.monotonic()
+        return list(remote[:limit])
+
+    def _invalidate_remote(self) -> None:
+        """Paksa baca ulang Firestore setelah perubahan status lokal."""
+        with self._remote_lock:
+            self._remote_at = 0.0
+
+    def _merged(self, limit: int) -> list[dict[str, Any]]:
+        remote = self._remote_all(limit)
         local = self.local.get_all(limit=limit)
-        merged = {item["event_id"]: item for item in local}
-        merged.update({item["event_id"]: item for item in remote})  # Firebase = sumber kebenaran
+        # Remote dulu, lalu lokal: lokal menang karena tulisan baru (mis.
+        # verifikasi status) masih di antrean FirebaseWriter dan belum sampai
+        # ke Firestore. Snapshot remote tetap mengisi event dari proses lain.
+        merged = {item["event_id"]: item for item in remote}
+        merged.update({item["event_id"]: item for item in local})
         return sorted(merged.values(), key=sort_key, reverse=True)[:limit]
 
     def add(self, event: dict[str, Any]) -> dict[str, Any]:
@@ -178,10 +213,13 @@ class FirebaseAlertStore:
                 payload["verification_note"] = note
             self.local.add(payload)
         self.writer.submit("status", payload)
+        self._invalidate_remote()
         return payload
 
     def stats(self) -> dict[str, Any]:
-        return compute_stats(self._merged(500))
+        # Healthcheck Railway dan /api/stats dipanggil terus-menerus: jangan
+        # pernah menyentuh Firestore di sini. Cache lokal (JSONL) sudah cukup.
+        return compute_stats(self.local.get_all(limit=self.history_limit))
 
     def flush(self, timeout: float = 5.0) -> bool:
         return self.writer.flush(timeout)
@@ -214,7 +252,9 @@ def build_alert_store(local: Optional["AlertStore"] = None) -> AlertStoreLike:
         backend = build_backend(settings)
         if backend is None:
             return local
-        return FirebaseAlertStore(local, backend)
+        return FirebaseAlertStore(
+            local, backend, remote_cache_seconds=settings.alert_cache_seconds
+        )
     except Exception as exc:
         print(f"[FIREBASE] tidak aktif ({exc}); memakai AlertStore in-memory",
               file=sys.stderr, flush=True)

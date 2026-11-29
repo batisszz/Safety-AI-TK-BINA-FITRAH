@@ -162,6 +162,16 @@ class FirestoreBackend:
 
     def add(self, item: dict[str, Any]) -> bool:
         ref = self._coll.document(_key(item["event_id"]))
+        # create() menolak duplikat tanpa read dulu — menghemat 1 read per alert.
+        if hasattr(ref, "create"):
+            try:
+                ref.create(dict(item))
+                return True
+            except Exception as exc:
+                if "already_exists" in type(exc).__name__.lower() or "already exists" in str(exc).lower():
+                    return False
+                raise
+        # Backend/fake tanpa create(): jalur lama.
         if ref.get().exists:
             return False
         ref.set(dict(item))
@@ -198,15 +208,36 @@ class FirestoreBackend:
 
     def get_all(self, limit: int = 50, **filters: Any) -> list[dict[str, Any]]:
         query = self._coll
+        applied_filters = 0
         for name in ("camera_id", "alert_type", "status"):
             if filters.get(name):
                 query = query.where(name, "==", filters[name])
+                applied_filters += 1
         if filters.get("level") is not None:
             query = query.where("level", "==", int(filters["level"]))
-        # Tanpa order_by: tidak butuh composite index, pengurutan dilakukan di klien.
+            applied_filters += 1
+
+        # Batasi read di sisi server. Tanpa ini Firestore meng-stream SELURUH
+        # koleksi lalu baru dipotong di Python — itu sumber ~53k read/hari.
+        # Query tanpa filter cukup index single-field (dibuat otomatis), jadi
+        # tidak perlu composite index. Query berfilter sengaja tanpa order_by
+        # agar tidak butuh index tambahan; batas tetap diterapkan.
+        n = max(1, int(limit))
+        if applied_filters == 0 and hasattr(query, "order_by"):
+            try:
+                from google.cloud.firestore_v1 import Query as _Query
+
+                query = query.order_by(
+                    "created_at", direction=_Query.DESCENDING
+                ).limit(n)
+            except Exception:  # pragma: no cover - klien/backend alternatif
+                pass
+        elif hasattr(query, "limit"):
+            query = query.limit(n * 4)
+
         items = [doc.to_dict() or {} for doc in query.stream()]
         items.sort(key=sort_key, reverse=True)
-        return items[:limit]
+        return items[:n]
 
     def get_by_id(self, event_id: str) -> Optional[dict[str, Any]]:
         snap = self._coll.document(_key(event_id)).get()

@@ -679,6 +679,12 @@ function buildRtspUrl() {
   return `rtsp://${auth}${host}${portPart}${pathPart}`;
 }
 
+// Kirim frame HP ke server secukupnya untuk inferensi (biasanya 3-6 FPS).
+// Sebelumnya 100 ms + resolusi penuh: 10 upload/detik yang membebani server
+// dan HP, tanpa menambah akurasi karena YOLO memakai imgsz 320.
+const BROWSER_CAPTURE_MS = 350;
+const BROWSER_CAPTURE_MAX_WIDTH = 640;
+
 async function startBrowserCapture(cameraId, facingMode) {
   stopBrowserCapture(); // satu capture aktif
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -704,8 +710,11 @@ async function startBrowserCapture(cameraId, facingMode) {
 
   browserCapture.interval = setInterval(async () => {
     if (browserCapture.sending) return;
-    const w = video.videoWidth, h = video.videoHeight;
-    if (!w || !h) return;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return;
+    const scale = Math.min(1, BROWSER_CAPTURE_MAX_WIDTH / vw);
+    const w = Math.max(1, Math.round(vw * scale));
+    const h = Math.max(1, Math.round(vh * scale));
     canvas.width = w; canvas.height = h;
     ctx.drawImage(video, 0, 0, w, h);
     browserCapture.sending = true;
@@ -723,7 +732,7 @@ async function startBrowserCapture(cameraId, facingMode) {
     } finally {
       browserCapture.sending = false;
     }
-  }, 100);
+  }, BROWSER_CAPTURE_MS);
 }
 
 async function applyCameraSource() {

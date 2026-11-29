@@ -8,7 +8,9 @@ output_dir: outputs          # hasil per eksekusi: outputs/<run>/ (events, snaps
 alerts:
   cooldown_s: {fall_suspected: 45, fall_confirmed: 45, zone_breach: 30, zone_warning: 30, system_health: 300}
   max_per_minute: 30         # katup pengaman agar backend tidak banjir event
-  snapshots: true            # snapshot disimpan LOKAL di outputs/<run>/snapshots (tidak dikirim ke cloud)
+  # Snapshot full-frame cukup mahal (copy + JPEG tiap event). Default mati untuk
+  # deploy CPU; aktifkan lokal dengan SNAPSHOTS=true bila perlu bukti visual.
+  snapshots: ${SNAPSHOTS:-false}
   snapshot_dir: snapshots
   jpeg_quality: 80
 
@@ -26,11 +28,11 @@ cameras:
     #index : 0
     infer:
       model: yolov8n-pose            # untuk akurasi lebih tinggi (jika CPU/GPU cukup): yolov8s-pose / yolov8m-pose; ekspor: models/yolov8n-pose_openvino_model (Intel) atau .onnx
-      profile: normal                # akurasi lebih baik: imgsz lebih besar. Jika CPU sangat terbatas, pakai profile: low_cpu dan imgsz: 320
-      imgsz: 480                     # resolusi lebih tinggi -> pose/keypoint lebih akurat (naikkan ke 640 jika memungkinkan)
-      fps: 10                        # sampling stabil; sesuaikan dengan kemampuan CPU
+      profile: low_cpu               # default aman untuk 1-2 vCPU tanpa GPU (Railway)
+      imgsz: ${FALL_IMGSZ:-320}      # naikkan ke 480/640 bila CPU cukup untuk akurasi pose
+      fps: ${FALL_FPS:-4}            # anggaran kerja maksimum; jangan pakai 10 di cloud
       conf: 0.3                      # sedikit lebih sensitif mendeteksi orang
-      # threads: 2                   # batasi thread di CPU lemah agar sistem tetap responsif
+      threads: ${INFER_THREADS:-1}   # batasi thread Torch agar event loop tidak tersendat
     fall:
       # Titik awal responsif & lebih robust untuk berbagai sudut kamera (frontal setinggi dada, miring atas, top-down).
       # WAJIB dievaluasi & dikalibrasi dengan data nyata (docs/EXPERIMENTS.md). Ubah bertahap lalu ukur recall/false alarm.
@@ -60,7 +62,9 @@ cameras:
     infer:
       model: yolov8n
       profile: low_cpu
-      imgsz: 320                     # gerbang memakai crop ROI, jadi 480 sering cukup; naikkan ke 640 bila anak jauh terlewat
+      imgsz: ${ZONE_IMGSZ:-320}      # gerbang memakai crop ROI; naikkan bila anak jauh terlewat
+      fps: ${ZONE_FPS:-3}            # motion gate melewati frame diam, jadi 3 FPS sudah cukup
+      threads: ${INFER_THREADS:-1}
     roi:
       # Gambar dengan: python tools/draw_roi.py --source <video> --camera cam_gerbang --out configs/roi_cam_gerbang.json
       file: configs/roi_cam_gerbang.json

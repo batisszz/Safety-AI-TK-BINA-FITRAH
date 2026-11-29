@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sys
 import threading
 import time
@@ -30,6 +31,12 @@ from .alerts import AlertStore, BroadcasterSink, EventBroadcaster
 from .annotator import Annotator
 
 logger = logging.getLogger("safety_ai.streamer")
+
+# Lebar maksimal frame yang dikirim ke browser. Deteksi tetap memakai frame
+# resolusi penuh; hanya salinan untuk anotasi/JPEG yang dikecilkan.
+_STREAM_MAX_WIDTH = max(320, int(os.getenv("SAFETY_AI_STREAM_WIDTH", "640")))
+# Batas kecepatan stream MJPEG (memberi jeda ke event loop / klien).
+_MJPEG_POLL_SECONDS = 0.05
 
 
 class CameraStreamer:
@@ -62,6 +69,7 @@ class CameraStreamer:
         self._latest_raw: Optional[np.ndarray] = None
         self._latest_tracks: list = []
         self._frame_count = 0
+        self._frame_version = 0
         self._fps_actual = 0.0
         self._infer_latency_ms = 0.0
         self._status_text = "NORMAL"
@@ -124,11 +132,11 @@ class CameraStreamer:
     def _init_source(self, src_cfg: SourceConfig, allow_webcam_fallback: bool = True) -> None:
         """Inisialisasi sumber video dengan toleransi kegagalan."""
         self.cam.source = self._prepare_source_cfg(src_cfg, allow_webcam_fallback=allow_webcam_fallback)
-        sample_fps = float(self.cam.infer.fps)
-        # Untuk kamera browser (HP/webcam perangkat) jangan batasi sampel serendah config infer;
-        # pacing utama ditentukan oleh ketersediaan frame & kecepatan inferensi, bukan cap buatan.
-        if self.cam.source.type == "browser":
-            sample_fps = max(sample_fps, 15.0)
+        # infer.fps adalah anggaran kerja MAXIMUM untuk semua sumber, termasuk
+        # browser. Sebelumnya sumber browser dipaksa >=15 FPS dan throttle worker
+        # dinonaktifkan, sehingga YOLO jalan pada hampir setiap frame — itulah
+        # penyebab kamera patah-patah di Railway (CPU 1-2 vCPU tanpa GPU).
+        sample_fps = max(1.0, float(self.cam.infer.fps))
         try:
             self.source = open_source(self.cam.source, sample_fps)
         except Exception as e:
@@ -246,9 +254,6 @@ class CameraStreamer:
 
         while not self._stop_event.is_set():
             t_loop_start = time.perf_counter()
-            src = getattr(self, "source", None)
-            # Sumber live/realtime sudah mengatur pacing sampling sendiri; hindari throttle ganda yang menambah lag.
-            source_paced = bool(src) and (getattr(src, "realtime", False) or getattr(src, "is_live", False))
 
             frame = None
             if self.source:
@@ -281,6 +286,15 @@ class CameraStreamer:
                 else:
                     time.sleep(0.02)
                     continue
+
+            # Gerbang modul: jalankan YOLO hanya bila ada modul yang memerlukan.
+            # SafeZone punya motion gate yang mengabaikan adegan diam; jalur CLI
+            # sudah memakainya, sekarang jalur web juga (penghematan besar).
+            wants = [m.should_infer(frame) for m in self.modules]
+            if wants and not any(wants):
+                elapsed = time.perf_counter() - t_loop_start
+                time.sleep(max(0.005, frame_interval - elapsed))
+                continue
 
             # Proses inferensi dan modul deteksi
             h, w = frame.image.shape[:2]
@@ -341,24 +355,34 @@ class CameraStreamer:
             else:
                 annotated = frame.image.copy()
 
-            # Encode ke JPEG
-            success, jpeg_buf = cv2.imencode(".jpg", annotated, [int(cv2.IMWRITE_JPEG_QUALITY), 60])
+            # Encode ke JPEG dari salinan kecil: anotasi tetap dihitung dari frame
+            # penuh, tapi encode + transfer jauh lebih murah.
+            stream_frame = annotated
+            ah, aw = stream_frame.shape[:2]
+            if aw > _STREAM_MAX_WIDTH:
+                scale = _STREAM_MAX_WIDTH / aw
+                stream_frame = cv2.resize(
+                    stream_frame, (_STREAM_MAX_WIDTH, max(1, int(ah * scale))),
+                    interpolation=cv2.INTER_AREA,
+                )
+            success, jpeg_buf = cv2.imencode(
+                ".jpg", stream_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 60]
+            )
             if success:
                 jpeg_bytes = jpeg_buf.tobytes()
                 with self._lock:
                     self._latest_jpeg = jpeg_bytes
-                    self._latest_raw = frame.image
+                    self._latest_raw = frame.image  # resolusi penuh untuk snapshot
                     self._latest_tracks = tracks
                     self._fps_actual = round(fps_smooth, 1)
                     self._infer_latency_ms = round(infer_ms, 1)
                     self._frame_count += 1
+                    self._frame_version += 1
                     self._last_frame_time = time.time()
 
-            # Jika sumber tidak live/realtime, throttle manual ke target infer FPS
-            if not source_paced:
-                elapsed = time.perf_counter() - t_loop_start
-                sleep_time = max(0.005, frame_interval - elapsed)
-                time.sleep(sleep_time)
+            # Throttle selalu aktif (termasuk browser/RTSP) sesuai infer.fps.
+            elapsed = time.perf_counter() - t_loop_start
+            time.sleep(max(0.005, frame_interval - elapsed))
 
     def get_latest_jpeg(self) -> Optional[bytes]:
         with self._lock:
@@ -393,13 +417,21 @@ class CameraStreamer:
             }
 
     def generate_mjpeg(self) -> Generator[bytes, None, None]:
-        """Generator stream multipart MJPEG untuk ditonton lewat tag <img> di web."""
+        """Kirim hanya JPEG baru, maksimal sesuai fps inferensi.
+
+        Sebelumnya generator mengirim ulang buffer yang sama sampai 25x/detik
+        per kamera — memboroskan bandwidth, threadpool, dan CPU browser.
+        """
+        last_version = -1
         while not self._stop_event.is_set():
-            jpeg = self.get_latest_jpeg()
-            if jpeg is not None:
+            with self._lock:
+                version = self._frame_version
+                jpeg = self._latest_jpeg
+            if jpeg is not None and version != last_version:
+                last_version = version
                 yield (b"--frame\r\n"
                        b"Content-Type: image/jpeg\r\n\r\n" + jpeg + b"\r\n")
-            time.sleep(0.04)  # Maksimal ~25 fps streaming
+            time.sleep(_MJPEG_POLL_SECONDS)
 
 
 class CameraManager:

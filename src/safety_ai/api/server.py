@@ -26,6 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from ..auth import AuthSettings, SessionManager
 from ..auth.provider import SiaAuthProvider
@@ -213,7 +214,9 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         if not data:
             raise HTTPException(status_code=400, detail="Body kosong")
         arr = np.frombuffer(data, dtype=np.uint8)
-        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        # imdecode adalah operasi CPU blocking; jangan jalankan di event loop
+        # karena bisa membekukan SSE/MJPEG request lain di Railway.
+        img = await run_in_threadpool(cv2.imdecode, arr, cv2.IMREAD_COLOR)
         if img is None:
             raise HTTPException(status_code=400, detail="Gagal decode gambar JPEG")
         ok = camera_manager.push_browser_frame(camera_id, img)
@@ -453,7 +456,11 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument("--config", default="configs/default.yaml", help="Path konfigurasi default.yaml")
     parser.add_argument("--run", default=None, help="Nama subfolder output (default: timestamp YYYYMMDD_HHMMSS)")
     parser.add_argument("--host", default="0.0.0.0", help="Host bind address")
-    parser.add_argument("--port", type=int, default=8000, help="Port server")
+    # Railway (dan PaaS lain) menyuntik PORT lewat environment variable.
+    parser.add_argument(
+        "--port", type=int, default=int(os.getenv("PORT", "8000")),
+        help="Port server (default: $PORT atau 8000)",
+    )
     parser.add_argument("--reload", action="store_true", help="Auto reload")
     args = parser.parse_args(argv)
 
