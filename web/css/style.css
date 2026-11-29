@@ -1571,8 +1571,7 @@ textarea:focus-visible {
   font-weight: 600;
 }
 
-.schedule-options label,
-.schedule-reset-row {
+.schedule-options label {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -1583,13 +1582,6 @@ textarea:focus-visible {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
-}
-
-.schedule-reset-row {
-  margin-top: 0.85rem;
-  font-size: 0.72rem;
-  color: var(--text-secondary);
-  line-height: 1.4;
 }
 
 .schedule-status {

@@ -1126,12 +1126,10 @@ function openScheduleModal(cameraId) {
   const match = String(cam.schedule || "").match(/(\d{2}:\d{2})\s*[–-]\s*(\d{2}:\d{2})/);
   const startInput = document.getElementById("schedule-start");
   const endInput = document.getElementById("schedule-end");
-  const resetInput = document.getElementById("schedule-reset");
   const always = !cam.schedule || cam.schedule_source === "24 jam";
 
   if (startInput) startInput.value = cam.schedule_start || match?.[1] || "06:00";
   if (endInput) endInput.value = cam.schedule_end || match?.[2] || "13:00";
-  if (resetInput) resetInput.checked = false;
 
   document.querySelector(`input[name="schedule-mode"][value="${always ? "always" : "range"}"]`).checked = true;
   setText("schedule-title", `Atur Jadwal · ${scheduleCameraLabel(cameraId)}`);
@@ -1148,29 +1146,26 @@ function closeScheduleModal() {
 }
 
 function toggleScheduleFields() {
-  const reset = document.getElementById("schedule-reset")?.checked;
   const mode = document.querySelector('input[name="schedule-mode"]:checked')?.value || "range";
-  const showRange = !reset && mode === "range";
+  const showRange = mode === "range";
   const range = document.getElementById("schedule-range");
   if (range) range.hidden = !showRange;
   ["schedule-start", "schedule-end"].forEach((id) => {
     const input = document.getElementById(id);
     if (input) input.required = showRange;
   });
-  setText("schedule-save-btn", reset ? "Pakai Jadwal Bawaan" : "Simpan Jadwal");
 }
 
 async function saveSchedule(event) {
   if (event) event.preventDefault();
   if (!scheduleCameraId) return;
 
-  const reset = document.getElementById("schedule-reset")?.checked;
   const mode = document.querySelector('input[name="schedule-mode"]:checked')?.value || "range";
   const start = document.getElementById("schedule-start")?.value || "";
   const end = document.getElementById("schedule-end")?.value || "";
   const statusEl = document.getElementById("schedule-status");
 
-  if (!reset && mode === "range" && (!start || !end || start === end)) {
+  if (mode === "range" && (!start || !end || start === end)) {
     if (statusEl) {
       statusEl.textContent = "Jam mulai dan selesai wajib diisi dan tidak boleh sama.";
       statusEl.classList.add("is-error");
@@ -1178,9 +1173,7 @@ async function saveSchedule(event) {
     return;
   }
 
-  const payload = reset ? { reset: true } : mode === "always"
-    ? { always: true }
-    : { start, end };
+  const payload = mode === "always" ? { always: true } : { start, end };
   const button = document.getElementById("schedule-save-btn");
   if (button) button.disabled = true;
 
@@ -1195,7 +1188,7 @@ async function saveSchedule(event) {
       const detail = body.detail;
       throw new Error(typeof detail === "string" ? detail : detail?.message || `HTTP ${res.status}`);
     }
-    showToast(reset ? "Kamera kembali ke jadwal bawaan." : "Jadwal kamera berhasil disimpan.");
+    showToast("Jadwal kamera berhasil disimpan.");
     const savedCameraId = scheduleCameraId;
     closeScheduleModal();
     await updateTelemetry();
