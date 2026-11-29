@@ -1851,6 +1851,44 @@ select.form-control {
   margin-top: 0.2rem;
 }
 
+/* ==========================================================================
+   MICRO-INTERACTION — umpan balik tekan pada tombol (tanpa JS)
+   Teks/icon tetap jelas; fokus keyboard tidak berubah.
+   ========================================================================== */
+:is(
+  .nav-menu-btn,
+  .user-pill,
+  .menu-item,
+  .sidebar-close,
+  .side-nav,
+  .cam-tab,
+  .pill-light,
+  .filter-btn,
+  .manage-btn,
+  .btn-sm,
+  .modal-close
+) {
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 0.15s,
+    border-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+:is(
+  .nav-menu-btn,
+  .user-pill,
+  .menu-item,
+  .sidebar-close,
+  .side-nav,
+  .cam-tab,
+  .pill-light,
+  .filter-btn,
+  .manage-btn,
+  .btn-sm,
+  .modal-close
+):active:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
+}
+
 @media (prefers-reduced-motion: reduce) {
 
   *,
@@ -1858,5 +1896,21 @@ select.form-control {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+
+  :is(
+    .nav-menu-btn,
+    .user-pill,
+    .menu-item,
+    .sidebar-close,
+    .side-nav,
+    .cam-tab,
+    .pill-light,
+    .filter-btn,
+    .manage-btn,
+    .btn-sm,
+    .modal-close
+  ):active {
+    transform: none !important;
   }
 }
