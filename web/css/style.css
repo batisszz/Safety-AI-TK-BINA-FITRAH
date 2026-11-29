@@ -460,11 +460,24 @@ textarea:focus-visible {
   .dashboard-grid {
     grid-template-columns: 1fr;
   }
+
+  .col-side {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .col-side .stat-grid {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 680px) {
   .app-shell {
     padding: 0.75rem;
+  }
+
+  .col-side {
+    grid-template-columns: 1fr;
   }
 
   .page,
@@ -741,22 +754,114 @@ textarea:focus-visible {
 }
 
 /* ==========================================================================
-   KELOLA KAMERA — satu panel, tanpa kartu tanggal/statistik terpisah
+   KARTU STATISTIK & TANGGAL (kartu terpisah seperti semula)
    ========================================================================== */
-.manage-date {
-  margin: 0;
-  font-size: 0.72rem;
-  font-weight: 700;
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1rem;
+}
+
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1.1rem;
+}
+
+.stat-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  flex: none;
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+}
+
+.stat-icon.green {
+  background: #e3f6ee;
+  color: #12a36f;
+}
+
+.stat-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.stat-text small {
+  font-size: 0.62rem;
   color: var(--text-secondary);
 }
 
-.manage-date-sub {
-  margin: 0.15rem 0 0.7rem;
-  font-size: 0.66rem;
+.stat-text b {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.stat-text span {
+  font-size: 0.58rem;
   color: var(--text-muted);
+}
+
+.stat-text .stat-ok {
+  color: var(--status-safe);
+  font-weight: 600;
+}
+
+.date-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.date-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  flex: 0 0 auto;
+}
+
+.date-copy {
+  min-width: 0;
+}
+
+.date-label {
+  display: block;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.date-card b {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.date-card small {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
+/* ==========================================================================
+   KELOLA KAMERA — status, jadwal, dan aksi tiap kamera
+   ========================================================================== */
 .manage-card {
   padding: 1rem;
 }
@@ -927,22 +1032,11 @@ textarea:focus-visible {
   line-height: 1.45;
 }
 
-.manage-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1.25rem;
-  padding-top: 0.7rem;
-  border-top: 1px solid var(--border-color);
-  font-size: 0.66rem;
-  color: var(--text-secondary);
-}
-
-.manage-stats b {
-  color: var(--ink);
-  font-weight: 700;
-}
-
 @media (max-width: 680px) {
+  .date-card {
+    width: 100%;
+  }
+
   .manage-btn {
     min-height: 44px;
   }

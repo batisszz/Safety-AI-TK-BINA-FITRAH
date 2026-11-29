@@ -327,11 +327,18 @@
       </div>
 
       <aside class="col-side">
+        <section class="card date-card">
+          <div class="date-icon"><svg class="ic" aria-hidden="true"><use href="#i-calendar" /></svg></div>
+          <div class="date-copy">
+            <span class="date-label">Hari ini · WIB</span>
+            <b id="today-date">--</b>
+            <small id="digital-clock">--:--:-- WIB</small>
+          </div>
+        </section>
+
         <section class="card manage-card">
           <div class="manage-head">
             <div>
-              <p class="manage-date" id="today-date">--</p>
-              <p class="manage-date-sub" id="digital-clock">--:--:-- WIB</p>
               <h2>Kelola Kamera</h2>
               <p>Status, jadwal, dan sumber pemantauan.</p>
             </div>
@@ -393,11 +400,27 @@
             </div>
           </article>
 
-          <div class="manage-stats">
-            <span>Kelas pantauan <b>TK-A</b></span>
-            <span>Anak terdeteksi <b id="stat-detected">0 Anak</b></span>
-          </div>
           <p class="manage-note">Matikan manual paling mutlak. Klik <b>Jadwal</b> untuk mengubah jam aktif tiap kamera.</p>
+        </section>
+
+        <!-- Kartu statistik -->
+        <section class="stat-grid">
+          <div class="card stat">
+            <div class="stat-icon"><svg class="ic" aria-hidden="true"><use href="#i-cap" /></svg></div>
+            <div class="stat-text">
+              <small>Kelas Pantauan</small>
+              <b>TK-A</b>
+              <span class="stat-ok">Aktif</span>
+            </div>
+          </div>
+          <div class="card stat">
+            <div class="stat-icon green"><svg class="ic" aria-hidden="true"><use href="#i-smile" /></svg></div>
+            <div class="stat-text">
+              <small>Anak Terdeteksi</small>
+              <b id="stat-detected">0 Anak</b>
+              <span>YOLOv8 + ByteTrack</span>
+            </div>
+          </div>
         </section>
       </aside>
     </div>
