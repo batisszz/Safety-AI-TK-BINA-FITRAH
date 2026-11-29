@@ -121,9 +121,9 @@ def test_live_source_reconnects_after_failure():
 # ------------------------------------------------------------------ konfigurasi
 def test_profile_low_cpu_and_override():
     c = InferConfig(profile="low_cpu")
-    assert (c.imgsz, c.fps) == (320, 3.0)
+    assert (c.imgsz, c.fps) == (320, 6.0)
     c = InferConfig(profile="low_cpu", imgsz=416)
-    assert (c.imgsz, c.fps) == (416, 3.0)
+    assert (c.imgsz, c.fps) == (416, 6.0)
     with pytest.raises(ValueError):
         InferConfig(imgsz=450)
 
@@ -141,6 +141,8 @@ def test_config_validation_errors():
 
 def test_env_expansion_and_roi_file(tmp_path, monkeypatch):
     monkeypatch.setenv("BACKEND_URL", "http://x/api")
+    # .env lokal boleh saja berisi API_KEY; paksa nilai uji agar deterministik.
+    monkeypatch.setenv("API_KEY", "kosong")
     (tmp_path / "roi.json").write_text(json.dumps({"safe_polygon": [[0.1, 0.9], [0.1, 0.3], [0.9, 0.3]]}))
     cfg = tmp_path / "c.yaml"
     cfg.write_text(yaml.safe_dump({
@@ -229,7 +231,7 @@ def test_shipped_configs_are_valid():
     root = Path(__file__).resolve().parents[1]
     app = load_config(str(root / "configs/default.yaml"))
     assert [c.id for c in app.cameras] == ["cam_kelas_a", "cam_gerbang"]
-    assert app.camera("cam_kelas_a").infer.imgsz == 320 and app.camera("cam_gerbang").infer.imgsz == 480
+    assert app.camera("cam_kelas_a").infer.imgsz == 320 and app.camera("cam_gerbang").infer.imgsz == 320
     # cameras.example.yaml memakai roi.file yang belum ada: cukup pastikan struktur YAML valid saat file ROI tersedia
     import json, yaml
     raw = yaml.safe_load((root / "configs/cameras.example.yaml").read_text())

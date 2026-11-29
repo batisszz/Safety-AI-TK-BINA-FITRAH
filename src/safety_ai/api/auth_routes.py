@@ -87,6 +87,24 @@ def _require_admin(user: AuthUser) -> None:
         )
 
 
+def _is_protected_account(uid: str) -> bool:
+    provider = _provider()
+    account = provider.store.find_by_uid(uid) if provider.store else None
+    email = getattr(account, "email", "") or ""
+    return provider.settings.is_protected_email(email)
+
+
+def _guard_protected_account(uid: str, action: str) -> None:
+    if _is_protected_account(uid):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": f"Admin utama tidak boleh di{action}",
+                "code": "PROTECTED_ADMIN",
+            },
+        )
+
+
 @router.post("/api/auth/login", summary="Masuk memakai akun SIA (admin/guru)")
 async def login(payload: LoginRequest, response: Response):
     identifier = (payload.identifier or payload.email or payload.username or "").strip()
@@ -181,6 +199,8 @@ async def admin_set_verification(
     uid: str, payload: VerificationRequest, user=Depends(current_user)
 ):
     _require_admin(user)
+    if not payload.verified:
+        _guard_protected_account(uid, "unverify")
     try:
         updated = await _provider().set_account_verified(uid, payload.verified)
     except AuthError as exc:
@@ -196,6 +216,7 @@ async def admin_delete_account(uid: str, user=Depends(current_user)):
             status_code=400,
             detail={"message": "Tidak dapat menghapus akun sendiri", "code": "SELF_DELETE"},
         )
+    _guard_protected_account(uid, "hapus")
     try:
         await _provider().delete_account(uid)
     except AuthError as exc:

@@ -42,6 +42,9 @@ function applyUserToNavbar() {
   if (nameEl) nameEl.textContent = currentUser.name || currentUser.email;
   if (roleEl) roleEl.textContent = currentUser.role === "admin" ? "Administrator" : "Guru";
   if (avatarEl) avatarEl.textContent = (currentUser.name || currentUser.email || "U").trim().charAt(0).toUpperCase();
+  document.querySelectorAll(".cam-control").forEach((btn) => {
+    btn.hidden = !["admin", "guru"].includes(currentUser.role);
+  });
 }
 
 async function ensureAuthenticated() {
@@ -300,15 +303,75 @@ async function updateTelemetry() {
         setText("tracks-gerbang", `${cam.tracks_count} Orang`);
         updateCameraStatusBadge("badge-status-gerbang", cam);
       }
+      updateCameraControl(cam);
     });
   } catch (e) {
     // Abaikan kegagalan sementara
   }
 }
 
+function updateCameraControl(cam) {
+  const suffix = cam.camera_id === "cam_kelas_a" ? "kelas" : "gerbang";
+  const statusText = cam.enabled === false
+    ? "MATI · manual"
+    : cam.active === false
+      ? `MATI · jadwal ${cam.schedule || ""}`
+      : `AKTIF${cam.schedule ? ` · ${cam.schedule}` : " · 24 jam"}`;
+
+  const infoEl = document.getElementById(`control-info-${suffix}`);
+  if (infoEl) {
+    infoEl.hidden = false;
+    infoEl.textContent = statusText;
+    infoEl.className = `cam-control-pill${cam.active === false ? " is-off" : ""}`;
+  }
+
+  const sideText = document.getElementById(`side-status-${suffix}`);
+  if (sideText) sideText.textContent = statusText;
+  const sideDot = document.getElementById(`side-dot-${suffix}`);
+  if (sideDot) sideDot.className = `status-mark ${cam.active === false ? "is-off" : "is-on"}`;
+
+  const canControl = Boolean(currentUser && ["admin", "guru"].includes(currentUser.role));
+  const enabled = cam.enabled !== false;
+  document.querySelectorAll(`.cam-control[data-cam="${cam.camera_id}"]`).forEach((btn) => {
+    btn.hidden = !canControl;
+    const short = btn.classList.contains("status-control");
+    btn.textContent = enabled
+      ? short ? "Matikan" : "Matikan Kamera"
+      : short ? "Nyalakan" : "Nyalakan Kamera";
+    btn.dataset.enabled = String(enabled);
+  });
+}
+
+async function toggleCameraControl(cameraId, enabled) {
+  try {
+    const res = await apiFetch(`${API_BASE}/api/cameras/${cameraId}/control`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled }),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.detail || `HTTP ${res.status}`);
+    }
+    showToast(enabled ? "Kamera dinyalakan." : "Kamera dimatikan.");
+    await updateTelemetry();
+    initCameraStreams();
+  } catch (e) {
+    showToast(`Gagal mengubah kamera: ${e.message}`);
+  }
+}
+
 function updateCameraStatusBadge(elementId, cam) {
   const el = document.getElementById(elementId);
   if (!el) return;
+
+  // Kamera mati / di luar jadwal lebih penting dari status deteksi.
+  if (cam.active === false || cam.enabled === false) {
+    const reason = cam.reason === "manual" ? "DIMATIKAN" : "DI LUAR JADWAL";
+    el.className = "cam-status-pill status-offline-pill";
+    el.textContent = reason;
+    return;
+  }
 
   const tracks = cam.tracks || [];
   let isDanger = false;
@@ -979,27 +1042,6 @@ function toggleAudio() {
   }
 }
 
-async function triggerSimulationAlert(type = "fall_confirmed") {
-  try {
-    const isFall = type.startsWith("fall");
-    const res = await apiFetch(`${API_BASE}/api/test/trigger-alert`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        camera_id: isFall ? "cam_kelas_a" : "cam_gerbang",
-        alert_type: type,
-        level: type.includes("confirmed") || type.includes("breach") ? 2 : 1,
-        track_id: Math.floor(Math.random() * 20) + 1,
-        confidence: 0.88,
-        message: "Uji simulasi alert visual & audio dari dashboard",
-      }),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  } catch (err) {
-    alert(`Gagal memicu simulasi: ${err.message}`);
-  }
-}
-
 function setText(id, text) {
   const el = document.getElementById(id);
   if (el) el.textContent = text;
@@ -1041,6 +1083,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       btn.classList.add("active");
       currentFilter = btn.getAttribute("data-filter");
       renderAlerts();
+    });
+  });
+
+  document.querySelectorAll(".cam-control").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const enabled = btn.dataset.enabled !== "true";
+      toggleCameraControl(btn.dataset.cam, enabled);
     });
   });
 

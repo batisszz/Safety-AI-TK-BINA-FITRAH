@@ -35,6 +35,7 @@ Masukkan lewat Railway → Variables. `.env` tidak ikut terdeploy.
 | `AUTH_FIRESTORE_CACHE_SECONDS` | `300` |
 | `AUTH_ALLOW_REGISTRATION` | `true` (atau `false` jika hanya admin yang boleh membuat akun) |
 | `AUTH_REQUIRE_VERIFICATION` | `true` |
+| `AUTH_PROTECTED_EMAILS` | `admin@safety.ai.local,admin@safetyai.local` — admin utama tidak bisa di-unverify/dihapus |
 | `AUTH_SECRET` | string acak ≥32 karakter, jangan pakai placeholder |
 | `AUTH_COOKIE_SECURE` | `true` (Railway HTTPS) |
 | `AUTH_COOKIE_SAMESITE` | `lax` (atau `none` bila UI di domain lain) |
@@ -88,6 +89,20 @@ tidak menjalankan YOLO.
 
 MJPEG hanya mengirim JPEG yang benar-benar baru (maksimal sesuai FPS inferensi),
 dan frame dikirim dalam versi ≤640 px lebar. Snapshot default mati.
+
+### Jadwal & ON/OFF kamera
+
+- `cam_kelas_a` hanya aktif **06.00–13.00 WIB** (`active_hours` di
+  `configs/default.yaml`). `cam_gerbang` tidak punya jadwal, jadi aktif 24 jam.
+- Admin dan guru bisa mematikan/menyalakan kamera lewat tombol di atas video.
+  Status disimpan di koleksi Firestore `camera_controls` (dokumen per
+  `camera_id`: `enabled`, `updated_at`, `updated_by`), bukan di filesystem.
+- **Mati manual bersifat mutlak** dan mengalahkan jadwal. Saat mati, thread
+  berhenti membaca frame/menjalankan AI, buffer JPEG dikosongkan, dan
+  `stream`/`frame`/`source`/`ROI` balas 403 untuk semua pengguna.
+- Karena Railway hanya satu proses, cache status kamera di memory langsung
+  tersinkron setelah toggle; request berikutnya tetap membaca Firestore bila
+  proses restart.
 
 ## 4. Kuota Firestore
 

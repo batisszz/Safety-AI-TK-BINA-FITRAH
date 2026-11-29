@@ -76,9 +76,12 @@ Frontend memakai `fetch(..., { credentials: "include" })` dan `new EventSource(u
 ### A. Video Streaming & Frame
 | Endpoint | Method | Keterangan |
 |---|---|---|
-| `/api/cameras` | `GET` | Mengambil status, FPS aktual, latency, dan daftar track aktif pada tiap kamera |
-| `/api/cameras/{camera_id}/stream` | `GET` | Aliran video MJPEG (`multipart/x-mixed-replace`) dengan visual anotasi |
-| `/api/cameras/{camera_id}/frame` | `GET` | Mengambil satu frame JPEG terbaru dari kamera |
+| `/api/cameras` | `GET` | Mengambil status, FPS aktual, latency, jadwal, dan status aktif/mati tiap kamera |
+| `/api/cameras/controls` | `GET` | Status ON/OFF semua kamera dari Firestore |
+| `/api/cameras/{camera_id}/control` | `GET` | Status ON/OFF satu kamera |
+| `/api/cameras/{camera_id}/control` | `POST` | Nyalakan/matikan kamera (admin & guru); tersimpan permanen di Firestore |
+| `/api/cameras/{camera_id}/stream` | `GET` | Aliran video MJPEG (`multipart/x-mixed-replace`) dengan visual anotasi; 403 bila kamera mati |
+| `/api/cameras/{camera_id}/frame` | `GET` | Mengambil satu frame JPEG terbaru dari kamera; 503 bila kamera mati |
 
 ### B. Alerts & Server-Sent Events (SSE)
 | Endpoint | Method | Keterangan |
@@ -86,7 +89,8 @@ Frontend memakai `fetch(..., { credentials: "include" })` dan `new EventSource(u
 | `/api/alerts/events` | `GET` | SSE stream real-time. Browser mendengarkan event `alert` dan `alert_updated` |
 | `/api/alerts` | `GET` | Mengambil riwayat alert (query: `camera_id`, `alert_type`, `level`, `status`, `limit`) |
 | `/api/alerts/{event_id}/acknowledge` | `POST` | Memverifikasi alert (`Acknowledged`, `False Alarm`, `Resolved`) dan memanggil `FallModule.acknowledge()` |
-| `/api/test/trigger-alert` | `POST` | Memicu simulasi alert untuk menguji UI & audio chime |
+
+> Endpoint uji alert sengaja tidak ada: alert hanya berasal dari deteksi AI nyata.
 
 ### C. Snapshot & Sistem
 | Endpoint | Method | Keterangan |
@@ -166,4 +170,5 @@ Website akan otomatis terhubung ke API di `http://localhost:8000`. Jika URL API 
 
 - **Audio Chime Otomatis**: Menghasilkan suara peringatan lembut untuk Level 1 dan suara alarm bahaya untuk Level 2 menggunakan Web Audio API murni (tanpa file mp3 eksternal).
 - **Verifikasi Insiden**: Guru dapat mengklik tombol "Periksa" pada kartu alert untuk melihat snapshot resolusi penuh, memasukkan nama guru piket, catatan penanganan, dan memilih status (*Verifikasi Valid / Alarm Palsu / Selesai*).
-- **Tombol Simulasi Cepat**: Terdapat tombol `⚡ Uji Jatuh` dan `⚡ Uji Zona` di navbar untuk mendemonstrasikan visual alert dan suara audio secara instan kepada pengguna atau penguji.
+- **Kontrol Kamera**: Admin dan guru dapat mematikan/menyalakan tiap kamera dari tombol di atas video. Status tersimpan di Firestore sehingga tetap berlaku setelah logout/login ulang. Mati manual mengalahkan jadwal; pengguna lain tidak bisa membuka stream/frame kamera yang mati.
+- **Jadwal Kamera Kelas**: Otomatis hanya aktif 06.00–13.00 WIB. Kamera gerbang aktif 24 jam. Badge di video menampilkan alasan `DIMATIKAN` atau `DI LUAR JADWAL`.

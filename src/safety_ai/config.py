@@ -169,6 +169,9 @@ class CameraConfig(BaseModel):
     fall: FallParams = Field(default_factory=FallParams)
     roi: Optional[ZoneParams] = None
     drift: DriftConfig = Field(default_factory=DriftConfig)
+    # Jadwal aktif kamera, mis. {start: "06:00", end: "13:00", timezone: Asia/Jakarta}.
+    # None/kosong = aktif 24 jam. Override manual "mati" tetap lebih mutlak.
+    active_hours: Optional[dict] = None
 
     @field_validator("modules")
     @classmethod

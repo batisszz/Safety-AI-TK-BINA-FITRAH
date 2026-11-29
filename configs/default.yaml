@@ -25,6 +25,9 @@ cameras:
   - id: cam_kelas_a
     source: {type: file, path: "data/raw/falle.mp4"}      # nanti: {type: rtsp, url: "rtsp://localhost:8554/kelasA"}
     modules: [fall]
+    # Kamera dalam kelas hanya berjalan 06.00-13.00 WIB. Kamera gerbang tidak
+    # punya jadwal = aktif 24 jam. Mati manual dari dashboard selalu menang.
+    active_hours: {start: "06:00", end: "13:00", timezone: Asia/Jakarta}
     #index : 0
     infer:
       model: yolov8n-pose            # untuk akurasi lebih tinggi (jika CPU/GPU cukup): yolov8s-pose / yolov8m-pose; ekspor: models/yolov8n-pose_openvino_model (Intel) atau .onnx

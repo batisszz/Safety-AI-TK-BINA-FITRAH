@@ -12,7 +12,6 @@ import json
 import os
 import sys
 import time
-import uuid
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime
 from pathlib import Path
@@ -64,13 +63,8 @@ class AcknowledgeRequest(BaseModel):
     note: Optional[str] = Field(None, description="Catatan opsional dari penanganan insiden")
 
 
-class TriggerAlertRequest(BaseModel):
-    camera_id: str = "cam_kelas_a"
-    alert_type: str = "fall_confirmed"
-    level: int = 2
-    track_id: int = 1
-    confidence: float = 0.88
-    message: str = "Simulasi pengujian alert dari web dashboard"
+class CameraControlRequest(BaseModel):
+    enabled: bool = Field(..., description="true = nyalakan kamera, false = matikan")
 
 
 class SetSourceRequest(BaseModel):
@@ -98,6 +92,8 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         logger_name = "safety_ai.api"
         print(f"[{logger_name}] Memulai camera streamer untuk {len(global_config.cameras)} kamera...", flush=True)
         camera_manager.start_all()
+        # Status ON/OFF diambil sekali dari Firestore; setelah itu memakai cache.
+        camera_manager.prime_controls()
 
         # Coba kirim outbox akun lokal ke Firestore SIA secara berkala. Bila
         # kredensial SIA tidak tersedia, loop ini tidak dijalankan.
@@ -170,16 +166,50 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         }
 
     # ------------------------------------------------------------------ Kamera & Video Stream
+    def _ensure_camera_active(camera_id: str) -> None:
+        """Kamera mati (manual) tidak boleh diakses siapa pun, termasuk stream."""
+        if not camera_manager:
+            raise HTTPException(status_code=503, detail="Camera manager belum siap")
+        if not camera_manager.is_active(camera_id):
+            raise HTTPException(
+                status_code=403,
+                detail="Kamera sedang dimatikan (manual atau di luar jadwal aktif)",
+            )
+
     @api_app.get("/api/cameras", summary="Daftar kamera dan telemetri")
     async def list_cameras(user=Depends(require_auth)):
         if not camera_manager:
             return []
         return camera_manager.get_all_stats()
 
-    @api_app.get("/api/cameras/{camera_id}/source", summary="Konfigurasi sumber kamera aktif")
-    async def get_camera_source(camera_id: str, user=Depends(require_auth)):
+    @api_app.get("/api/cameras/controls", summary="Status ON/OFF semua kamera")
+    async def list_camera_controls(user=Depends(require_auth)):
+        if not camera_manager:
+            return []
+        return camera_manager.all_control_info()
+
+    @api_app.get("/api/cameras/{camera_id}/control", summary="Status ON/OFF satu kamera")
+    async def get_camera_control(camera_id: str, user=Depends(require_auth)):
         if not camera_manager:
             raise HTTPException(status_code=503, detail="Camera manager belum siap")
+        info = camera_manager.control_info(camera_id)
+        if info is None:
+            raise HTTPException(status_code=404, detail=f"Kamera '{camera_id}' tidak ditemukan")
+        return info
+
+    @api_app.post("/api/cameras/{camera_id}/control", summary="Nyalakan/matikan kamera (admin & guru)")
+    async def set_camera_control(camera_id: str, req: CameraControlRequest,
+                                 user=Depends(require_auth)):
+        if not camera_manager:
+            raise HTTPException(status_code=503, detail="Camera manager belum siap")
+        state = camera_manager.set_enabled(camera_id, req.enabled, getattr(user, "email", "") or "")
+        if state is None:
+            raise HTTPException(status_code=404, detail=f"Kamera '{camera_id}' tidak ditemukan")
+        return {"camera_id": camera_id, **state}
+
+    @api_app.get("/api/cameras/{camera_id}/source", summary="Konfigurasi sumber kamera aktif")
+    async def get_camera_source(camera_id: str, user=Depends(require_auth)):
+        _ensure_camera_active(camera_id)
         info = camera_manager.get_source_info(camera_id)
         if info is None:
             raise HTTPException(status_code=404, detail=f"Kamera '{camera_id}' tidak ditemukan")
@@ -187,8 +217,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
 
     @api_app.post("/api/cameras/{camera_id}/source", summary="Ganti sumber kamera (file/webcam/rtsp/browser)")
     async def set_camera_source(camera_id: str, req: SetSourceRequest, user=Depends(require_auth)):
-        if not camera_manager:
-            raise HTTPException(status_code=503, detail="Camera manager belum siap")
+        _ensure_camera_active(camera_id)
         streamer = camera_manager.get_streamer(camera_id)
         if not streamer:
             raise HTTPException(status_code=404, detail=f"Kamera '{camera_id}' tidak ditemukan")
@@ -215,8 +244,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
 
     @api_app.post("/api/cameras/{camera_id}/source/frame", summary="Kirim frame JPEG dari browser (kamera perangkat)")
     async def push_browser_frame(camera_id: str, request: Request, user=Depends(require_auth)):
-        if not camera_manager:
-            raise HTTPException(status_code=503, detail="Camera manager belum siap")
+        _ensure_camera_active(camera_id)
         data = await request.body()
         if not data:
             raise HTTPException(status_code=400, detail="Body kosong")
@@ -255,8 +283,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
 
     @api_app.get("/api/cameras/{camera_id}/roi", summary="Ambil konfigurasi ROI kamera")
     async def get_camera_roi(camera_id: str, user=Depends(require_auth)):
-        if not camera_manager:
-            raise HTTPException(status_code=503, detail="Camera manager belum siap")
+        _ensure_camera_active(camera_id)
         roi = camera_manager.get_roi(camera_id)
         if roi is None:
             raise HTTPException(status_code=404, detail=f"Kamera '{camera_id}' tidak memiliki ROI/safezone")
@@ -264,8 +291,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
 
     @api_app.post("/api/cameras/{camera_id}/roi", summary="Simpan dan terapkan ROI poligon kamera")
     async def set_camera_roi(camera_id: str, req: RoiRequest, user=Depends(require_auth)):
-        if not camera_manager:
-            raise HTTPException(status_code=503, detail="Camera manager belum siap")
+        _ensure_camera_active(camera_id)
         poly = req.safe_polygon
         if not isinstance(poly, list) or len(poly) < 3:
             raise HTTPException(status_code=400, detail="safe_polygon minimal 3 titik")
@@ -284,8 +310,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
 
     @api_app.get("/api/cameras/{camera_id}/stream", summary="Stream MJPEG video dengan anotasi deteksi")
     async def stream_camera(camera_id: str, user=Depends(require_auth)):
-        if not camera_manager:
-            raise HTTPException(status_code=503, detail="Camera manager belum siap")
+        _ensure_camera_active(camera_id)
         streamer = camera_manager.get_streamer(camera_id)
         if not streamer:
             raise HTTPException(status_code=404, detail=f"Kamera '{camera_id}' tidak ditemukan")
@@ -297,8 +322,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
 
     @api_app.get("/api/cameras/{camera_id}/frame", summary="Ambil satu frame JPEG terbaru")
     async def get_frame(camera_id: str, user=Depends(require_auth)):
-        if not camera_manager:
-            raise HTTPException(status_code=503, detail="Camera manager belum siap")
+        _ensure_camera_active(camera_id)
         streamer = camera_manager.get_streamer(camera_id)
         if not streamer:
             raise HTTPException(status_code=404, detail=f"Kamera '{camera_id}' tidak ditemukan")
@@ -402,28 +426,8 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
 
         raise HTTPException(status_code=404, detail="Snapshot tidak ditemukan")
 
-    # ------------------------------------------------------------------ Testing Helper
-    @api_app.post("/api/test/trigger-alert", summary="Picu simulasi alert untuk pengujian audio dan notifikasi web")
-    async def trigger_test_alert(req: TriggerAlertRequest, user=Depends(require_auth)):
-        now_iso = datetime.now().isoformat()
-        test_event = {
-            "event_id": str(uuid.uuid4()),
-            "camera_id": req.camera_id,
-            "alert_type": req.alert_type,
-            "level": req.level,
-            "track_id": req.track_id,
-            "confidence": req.confidence,
-            "timestamp": now_iso,
-            "snapshot_path": None,
-            "meta": {
-                "message": req.message,
-                "is_simulation": True,
-                "stream_ts": 12.5
-            }
-        }
-        enriched = alert_store.add(test_event)
-        broadcaster.publish_sync("alert", enriched)
-        return {"status": "triggered", "event": enriched}
+    # Endpoint uji alert (fall/zona) sengaja dihapus: notifikasi hanya boleh
+    # berasal dari deteksi AI nyata, bukan simulasi dari dashboard.
 
     # ------------------------------------------------------------------ Website Static Files
     web_dir = Path("web")

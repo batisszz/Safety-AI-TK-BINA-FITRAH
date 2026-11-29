@@ -49,6 +49,14 @@ class AuthSettings:
     # Cache akun Firestore (detik) supaya sesi tetap bisa diverifikasi walau
     # Firestore sementara kena 429 / kuota habis. 0 = nonaktif.
     auth_firestore_cache_seconds: int = 300
+    # Admin utama bersifat mutlak: tidak bisa dibatalkan verifikasinya dan tidak
+    # bisa dihapus dari manajemen akun. Bisa ditimpa lewat AUTH_PROTECTED_EMAILS.
+    protected_emails: frozenset[str] = frozenset(
+        {"admin@safety.ai.local", "admin@safetyai.local"}
+    )
+
+    def is_protected_email(self, email: str) -> bool:
+        return (email or "").strip().lower() in self.protected_emails
 
     @classmethod
     def from_env(cls, environ: Optional[Mapping[str, str]] = None) -> "AuthSettings":
@@ -103,6 +111,16 @@ class AuthSettings:
             except ValueError:
                 return default
 
+        protected_raw = get(
+            "AUTH_PROTECTED_EMAILS",
+            "admin@safety.ai.local,admin@safetyai.local",
+        )
+        protected = frozenset(
+            item.strip().lower()
+            for item in (protected_raw or "").split(",")
+            if item.strip()
+        ) or frozenset({"admin@safety.ai.local", "admin@safetyai.local"})
+
         return cls(
             secret=get("AUTH_SECRET", ""),
             cookie_name=get("AUTH_COOKIE_NAME", "sia_session") or "sia_session",
@@ -141,4 +159,5 @@ class AuthSettings:
             ),
             require_verification=get("AUTH_REQUIRE_VERIFICATION", "true").lower() not in _FALSE,
             auth_firestore_cache_seconds=get_int("AUTH_FIRESTORE_CACHE_SECONDS", 300),
+            protected_emails=protected,
         )

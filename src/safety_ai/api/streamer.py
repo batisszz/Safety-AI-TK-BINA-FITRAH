@@ -24,7 +24,9 @@ from ..modules.fall.module import FallModule
 from ..modules.safezone.module import SafeZoneModule
 from ..service.health import DriftDetector, health_event
 from ..service.runner import build_modules, union_crop
+from ..service.schedule import ActiveHours
 from ..sources.sources import FileSource, open_source
+from .camera_controls import camera_controls
 from ..testing.simulate import class_scenario, gate_scenario
 from ..types import Frame, FrameContext
 from .alerts import AlertStore, BroadcasterSink, EventBroadcaster
@@ -76,11 +78,71 @@ class CameraStreamer:
         self._last_frame_time = 0.0
         self._is_running = False
 
+        # Kontrol manual (Firestore) + jadwal aktif. Manual mati selalu menang.
+        self.active_hours = ActiveHours.from_raw(getattr(cam, "active_hours", None))
+        self._enabled = True
+        self._last_control_check = 0.0
+
         self.backend = None
         self.source = None
         self._init_backend()
         self._init_source(self.cam.source)
         self._init_manager()
+
+    # ------------------------------------------------------------------ ON/OFF & jadwal
+    def disabled_reason(self) -> str:
+        """Alasan kamera tidak aktif: 'manual', 'jadwal', atau '' bila aktif."""
+        if not self._enabled:
+            return "manual"
+        if self.active_hours is not None and not self.active_hours.contains():
+            return "jadwal"
+        return ""
+
+    def is_active(self) -> bool:
+        return self.disabled_reason() == ""
+
+    def clear_frames(self) -> None:
+        """Hapus buffer supaya tidak ada frame basi yang tetap bisa dilihat."""
+        with self._lock:
+            self._latest_jpeg = None
+            self._latest_raw = None
+            self._latest_tracks = []
+            self._frame_version += 1
+
+    def sync_enabled(self) -> bool:
+        """Ambil status manual dari cache Firestore (maks sekali per 30 detik)."""
+        now = time.monotonic()
+        if now - self._last_control_check >= 30:
+            self._last_control_check = now
+            try:
+                state = camera_controls.get(self.cam.id)
+                enabled = bool(state.get("enabled", True))
+                if enabled != self._enabled:
+                    if not enabled:
+                        self.clear_frames()
+                    self._enabled = enabled
+            except Exception as exc:  # jangan sampai kamera mati karena error baca
+                logger.debug(f"Gagal sinkron status {self.cam.id}: {exc}")
+        return self.is_active()
+
+    def set_enabled(self, enabled: bool, updated_by: str = "") -> dict[str, Any]:
+        """Tulis status manual ke Firestore dan terapkan langsung di proses ini."""
+        state = camera_controls.set(self.cam.id, enabled, updated_by)
+        self._enabled = bool(state.get("enabled", True))
+        self._last_control_check = time.monotonic()
+        if not self._enabled:
+            self.clear_frames()
+        return state
+
+    def control_info(self) -> dict[str, Any]:
+        self.sync_enabled()
+        return {
+            "camera_id": self.cam.id,
+            "enabled": self._enabled,
+            "active": self.is_active(),
+            "reason": self.disabled_reason(),
+            "schedule": self.active_hours.label() if self.active_hours else None,
+        }
 
     def _init_backend(self) -> None:
         """Inisialisasi model inferensi (persisten saat ganti sumber)."""
@@ -253,6 +315,14 @@ class CameraStreamer:
         fps_smooth = fps_target
 
         while not self._stop_event.is_set():
+            # Kamera mati (manual) atau di luar jadwal -> jangan baca frame,
+            # jangan jalankan YOLO, dan jangan simpan JPEG. Ini penghematan
+            # CPU terbesar sekaligus menjamin tidak ada alert baru.
+            if not self.sync_enabled():
+                self.clear_frames()
+                time.sleep(0.25)
+                continue
+
             t_loop_start = time.perf_counter()
 
             frame = None
@@ -385,6 +455,8 @@ class CameraStreamer:
             time.sleep(max(0.005, frame_interval - elapsed))
 
     def get_latest_jpeg(self) -> Optional[bytes]:
+        if not self.is_active():
+            return None
         with self._lock:
             return self._latest_jpeg
 
@@ -414,6 +486,10 @@ class CameraStreamer:
                 "module": self.cam.modules[0] if self.cam.modules else "unknown",
                 "source_type": self.cam.source.type,
                 "last_active": self._last_frame_time,
+                "enabled": self._enabled,
+                "active": self.is_active(),
+                "reason": self.disabled_reason(),
+                "schedule": self.active_hours.label() if self.active_hours else None,
             }
 
     def generate_mjpeg(self) -> Generator[bytes, None, None]:
@@ -424,6 +500,10 @@ class CameraStreamer:
         """
         last_version = -1
         while not self._stop_event.is_set():
+            if not self.is_active():
+                last_version = -1
+                time.sleep(_MJPEG_POLL_SECONDS)
+                continue
             with self._lock:
                 version = self._frame_version
                 jpeg = self._latest_jpeg
@@ -460,6 +540,26 @@ class CameraManager:
 
     def get_streamer(self, camera_id: str) -> Optional[CameraStreamer]:
         return self.streamers.get(camera_id)
+
+    def is_active(self, camera_id: str) -> bool:
+        streamer = self.get_streamer(camera_id)
+        return bool(streamer and streamer.is_active())
+
+    def control_info(self, camera_id: str) -> Optional[dict[str, Any]]:
+        streamer = self.get_streamer(camera_id)
+        return streamer.control_info() if streamer else None
+
+    def all_control_info(self) -> list[dict[str, Any]]:
+        return [s.control_info() for s in self.streamers.values()]
+
+    def set_enabled(self, camera_id: str, enabled: bool,
+                    updated_by: str = "") -> Optional[dict[str, Any]]:
+        streamer = self.get_streamer(camera_id)
+        return streamer.set_enabled(enabled, updated_by) if streamer else None
+
+    def prime_controls(self) -> None:
+        """Muat status ON/OFF dari Firestore sekali saat startup."""
+        camera_controls.prime(self.streamers.keys())
 
     def get_all_stats(self) -> list[dict[str, Any]]:
         return [s.get_stats() for s in self.streamers.values()]

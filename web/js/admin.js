@@ -74,6 +74,19 @@
         const role = escapeHtml(item.role);
         const name = escapeHtml(item.name || item.email);
         const email = escapeHtml(item.email);
+        const normalizedEmail = String(item.email || "").trim().toLowerCase();
+        const protectedAdmin =
+          normalizedEmail === "admin@safety.ai.local" ||
+          normalizedEmail === "admin@safetyai.local";
+        if (protectedAdmin) {
+          return `<tr>
+            <td>${name}</td>
+            <td>${email}</td>
+            <td>${role}</td>
+            <td><span class="account-pill">Aktif · Utama</span></td>
+            <td><span class="account-pill">Dilindungi</span></td>
+          </tr>`;
+        }
         const action = verified
           ? `<button class="btn-sm" type="button" data-action="unverify" data-uid="${uid}">Batalkan verifikasi</button>`
           : `<button class="btn-sm btn-success" type="button" data-action="verify" data-uid="${uid}">Verifikasi</button>`;
