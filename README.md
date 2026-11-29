@@ -130,8 +130,14 @@ python -m safety_ai.api.server --port 8000
 # Dokumentasi Swagger API di: http://localhost:8000/docs
 
 # Atau jalankan website secara terpisah (hanya untuk pengembangan UI):
-node web/server.js   # http://localhost:3000 — tidak memberlakukan auth, API tetap melindungi data
+node web/server.js   # http://localhost:3000 — /api/* diteruskan ke API di :8000
+# Cek kesehatan: http://localhost:3000/api/health
 ```
+
+> `/api/health` hanya ada di server Python. `node web/server.js` sekarang
+> mem-proxy `/api/*` ke `http://127.0.0.1:8000` (ubah dengan `SAFETY_API_URL`).
+> `python -m http.server --directory web` **tidak** punya proxy, jadi endpoint
+> API akan 404 — gunakan all-in-one server atau `node web/server.js`.
 
 Panduan integrasi lengkap ada di [`docs/API_WEB_GUIDE.md`](docs/API_WEB_GUIDE.md), termasuk autentikasi di [`docs/AUTH_SIA_SSO.md`](docs/AUTH_SIA_SSO.md).
 

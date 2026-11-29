@@ -1,8 +1,12 @@
 # Deploy Safety AI ke Railway
 
 Dashboard, API, SSE, dan stream MJPEG dilayani oleh **satu proses FastAPI**
-yang sama. Jangan menjalankan `web/server.js` — login memakai endpoint relatif
-`/api/auth/...` yang hanya ada di server Python.
+yang sama. Jangan menjalankan `web/server.js` di Railway — itu hanya server
+statis untuk pengembangan lokal (sudah ada proxy `/api/*` ke `:8000`, tapi tetap
+tidak dipakai di produksi). `/api/health` **hanya** ada di server Python:
+bila Anda menjalankan `python -m http.server --directory web` atau membuka
+`http://localhost:3000/api/health`, hasilnya pasti **404**, bukan masalah
+Firebase. Cek `http://localhost:8000/api/health` (atau healthcheck Railway).
 
 ## 1. Build & start
 

@@ -124,13 +124,19 @@ python -m safety_ai.api.server --port 8000
 
 **Terminal 2 — Website Terpisah:**
 ```bash
-# Menggunakan Node.js bawaan di folder web:
+# Direkomendasikan: Node server (static + proxy /api/* ke :8000)
 node web/server.js
-# ATAU menggunakan Python http.server:
-python -m http.server 3000 --directory web
+# Ganti target API bila perlu: SAFETY_API_URL=http://127.0.0.1:9000 node web/server.js
 ```
-Buka browser di: **`http://localhost:3000/`**
-Website akan otomatis terhubung ke API di `http://localhost:8000`. Jika URL API berbeda, klik tombol **⚙️ API URL** di pojok kanan atas website untuk mengaturnya.
+Buka browser di: **`http://localhost:3000/`**, lalu cek **`http://localhost:3000/api/health`** — harus `200`.
+
+> ⚠️ Jangan pakai `python -m http.server 3000 --directory web` untuk opsi ini:
+> server itu hanya menyajikan file statis, jadi `/api/health`, `/api/auth/*`, dan
+> `/api/cameras` akan **404**. Endpoint API dimiliki server Python di port 8000.
+> Bila server Python belum jalan, `node web/server.js` membalas `503` dengan
+> petunjuk menjalankannya, bukan 404.
+
+Website akan otomatis terhubung ke API di `http://localhost:8000`. Jika URL API berbeda, klik tombol **⚙️ API URL** di pojok kanan atas website untuk mengaturnya — pastikan tidak tersimpan `http://localhost:3000` di `localStorage.safety_api_url`, karena itu akan mengarahkan API ke server statis dan memicu 404.
 
 ---
 
