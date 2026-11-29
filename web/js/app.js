@@ -45,7 +45,7 @@ function scheduleTextOf(cam) {
 }
 
 function modeLabelOf(mode) {
-  const labels = { auto: "Ikuti jadwal", off: "Mati manual", on: "Aktif manual" };
+  const labels = { auto: "Otomatis", off: "Mati", on: "Aktif" };
   return labels[mode] || "—";
 }
 
@@ -380,11 +380,11 @@ function updateCameraControl(cam) {
 
   let statusText;
   if (mode === "off") {
-    statusText = "MATI · manual";
+    statusText = "MATI · Manual";
   } else if (mode === "on") {
-    statusText = "AKTIF · manual di luar jadwal";
+    statusText = "AKTIF · Manual di luar jadwal";
   } else if (!active && reason === "jadwal") {
-    statusText = `MATI · jadwal ${scheduleText}`.trim();
+    statusText = `MATI · Jadwal ${scheduleText}`.trim();
   } else {
     statusText = `AKTIF · ${scheduleText}`;
   }
@@ -402,11 +402,11 @@ function updateCameraControl(cam) {
 
     if (mode === "on") {
       btn.dataset.mode = "off";
-      btn.textContent = "Matikan Kamera";
+      btn.textContent = "Matikan";
     } else if (!active || mode === "off") {
       btn.dataset.mode = needsOverride ? "on" : "auto";
       btn.textContent = needsOverride
-        ? (isAdmin ? "Nyalakan (override)" : "Menunggu jadwal")
+        ? (isAdmin ? "Hidupkan" : "Menunggu jadwal")
         : "Nyalakan Kamera";
     } else {
       btn.dataset.mode = "off";
