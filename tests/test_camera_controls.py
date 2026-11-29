@@ -1,7 +1,13 @@
 """Status ON/OFF kamera: tersimpan, di-cache, dan mati manual bersifat mutlak."""
 from __future__ import annotations
 
-from safety_ai.api.camera_controls import CameraControlStore, normalize_state
+from safety_ai.api.camera_controls import (
+    MODE_AUTO,
+    MODE_OFF,
+    MODE_ON,
+    CameraControlStore,
+    normalize_state,
+)
 
 
 class _Snap:
@@ -50,10 +56,12 @@ def test_status_tersimpan_dan_dibaca_ulang():
     second = CameraControlStore(client)
 
     assert first.get("cam_kelas_a")["enabled"] is True
+    assert first.get("cam_kelas_a")["mode"] == MODE_AUTO
     first.set("cam_kelas_a", False, "admin@safety.ai.local")
 
     state = second.get("cam_kelas_a")
     assert state["enabled"] is False
+    assert state["mode"] == MODE_OFF
     assert state["updated_by"] == "admin@safety.ai.local"
     assert state["updated_at"]
 
@@ -66,7 +74,9 @@ def test_set_true_menghapus_override_mati():
 
     assert store.set("cam_gerbang", True, "admin@safety.ai.local")["enabled"] is True
     store.invalidate("cam_gerbang")
-    assert store.get("cam_gerbang")["enabled"] is True
+    state = store.get("cam_gerbang")
+    assert state["enabled"] is True
+    assert state["mode"] == MODE_AUTO
 
 
 def test_cache_dipakai_tanpa_baca_firestore_ulang():
@@ -83,7 +93,22 @@ def test_cache_dipakai_tanpa_baca_firestore_ulang():
     assert store.get("cam_kelas_a")["enabled"] is True
 
 
+def test_mode_on_admin_tersimpan_dan_mengalahkan_jadwal():
+    client = _Client()
+    store = CameraControlStore(client)
+
+    state = store.set("cam_kelas_a", mode=MODE_ON, updated_by="admin@safety.ai.local")
+    assert state["mode"] == MODE_ON
+    assert state["enabled"] is True
+
+    store.invalidate("cam_kelas_a")
+    assert store.get("cam_kelas_a")["mode"] == MODE_ON
+
+
 def test_normalisasi_string_dan_default():
     assert normalize_state(None)["enabled"] is True
+    assert normalize_state(None)["mode"] == MODE_AUTO
     assert normalize_state({"enabled": "false"})["enabled"] is False
+    assert normalize_state({"enabled": "false"})["mode"] == MODE_OFF
     assert normalize_state({"enabled": "true"})["enabled"] is True
+    assert normalize_state({"mode": MODE_ON, "enabled": False})["mode"] == MODE_ON

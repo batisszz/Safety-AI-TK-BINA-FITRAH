@@ -33,6 +33,7 @@ from ..config import AppConfig, SourceConfig, load_config
 from ..firebase import build_alert_store
 from .alerts import EventBroadcaster
 from .auth import configure_auth, current_user, require_auth
+from .camera_controls import resolve_mode
 from .auth_routes import router as auth_router
 from .streamer import CameraManager
 
@@ -64,7 +65,8 @@ class AcknowledgeRequest(BaseModel):
 
 
 class CameraControlRequest(BaseModel):
-    enabled: bool = Field(..., description="true = nyalakan kamera, false = matikan")
+    mode: Optional[str] = Field(None, description="auto | off | on (on hanya untuk admin)")
+    enabled: Optional[bool] = Field(None, description="Kompatibilitas lama: true = auto, false = off")
 
 
 class SetSourceRequest(BaseModel):
@@ -167,14 +169,30 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
 
     # ------------------------------------------------------------------ Kamera & Video Stream
     def _ensure_camera_active(camera_id: str) -> None:
-        """Kamera mati (manual) tidak boleh diakses siapa pun, termasuk stream."""
+        """Kamera mati tidak bisa diakses siapa pun, dengan alasan yang jelas."""
         if not camera_manager:
             raise HTTPException(status_code=503, detail="Camera manager belum siap")
-        if not camera_manager.is_active(camera_id):
-            raise HTTPException(
-                status_code=403,
-                detail="Kamera sedang dimatikan (manual atau di luar jadwal aktif)",
-            )
+        if camera_manager.is_active(camera_id):
+            return
+
+        info = camera_manager.control_info(camera_id) or {}
+        reason = info.get("reason")
+        if reason == "manual":
+            by = info.get("updated_by")
+            message = "Kamera dimatikan manual"
+            if by:
+                message += f" oleh {by}"
+            message += ". AI idle dan tidak menghasilkan alert sampai dinyalakan kembali."
+            code = "CAMERA_MANUALLY_OFF"
+        elif reason == "jadwal":
+            schedule = info.get("schedule") or "jadwal aktif"
+            message = (f"Kamera di luar jadwal ({schedule}). AI idle otomatis; "
+                       "admin dapat menyalakan sementara lewat panel Status Kamera.")
+            code = "CAMERA_OUT_OF_SCHEDULE"
+        else:
+            message = "Kamera sedang tidak aktif."
+            code = "CAMERA_INACTIVE"
+        raise HTTPException(status_code=403, detail={"code": code, "message": message})
 
     @api_app.get("/api/cameras", summary="Daftar kamera dan telemetri")
     async def list_cameras(user=Depends(require_auth)):
@@ -197,12 +215,22 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
             raise HTTPException(status_code=404, detail=f"Kamera '{camera_id}' tidak ditemukan")
         return info
 
-    @api_app.post("/api/cameras/{camera_id}/control", summary="Nyalakan/matikan kamera (admin & guru)")
+    @api_app.post("/api/cameras/{camera_id}/control", summary="Atur mode kamera (admin & guru)")
     async def set_camera_control(camera_id: str, req: CameraControlRequest,
                                  user=Depends(require_auth)):
         if not camera_manager:
             raise HTTPException(status_code=503, detail="Camera manager belum siap")
-        state = camera_manager.set_enabled(camera_id, req.enabled, getattr(user, "email", "") or "")
+        try:
+            mode = resolve_mode(req.mode, req.enabled, role=getattr(user, "role", ""))
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail={
+                "code": "CAMERA_OVERRIDE_ADMIN_ONLY", "message": str(exc),
+            }) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail={
+                "code": "INVALID_CAMERA_MODE", "message": str(exc),
+            }) from exc
+        state = camera_manager.set_mode(camera_id, mode, getattr(user, "email", "") or "")
         if state is None:
             raise HTTPException(status_code=404, detail=f"Kamera '{camera_id}' tidak ditemukan")
         return {"camera_id": camera_id, **state}

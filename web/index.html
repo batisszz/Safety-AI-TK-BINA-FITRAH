@@ -36,6 +36,15 @@
       <circle cx="12" cy="12" r="10" />
       <path d="m4.9 4.9 14.2 14.2" />
     </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="m8 12 2.5 2.5L16 9" />
+    </symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24">
       <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
       <path d="M21 3v5h-5" />
@@ -124,21 +133,12 @@
 
   <!-- ===================== KONTEN UTAMA ===================== -->
   <main class="page">
-    <section class="dashboard-topbar">
-        <section class="hero">
-          <div>
-            <p class="hero-hello">Selamat datang kembali,</p>
-            <h1>Dashboard Pemantauan<br>Live Streaming CCTV</h1>
-            <p class="hero-sub">Berikut ringkasan aktivitas hari ini.</p>
-          </div>
-        </section>
-      <section class="card date-card">
-        <div class="date-icon"><svg class="ic" aria-hidden="true"><use href="#i-calendar" /></svg></div>
-        <div class="date-copy">
-          <b id="today-date">--</b>
-          <small id="digital-clock">--:--:-- WIB</small>
-        </div>
-      </section>
+    <section class="hero">
+      <div>
+        <p class="hero-hello">Selamat datang kembali,</p>
+        <h1>Dashboard Pemantauan<br>Live Streaming CCTV</h1>
+        <p class="hero-sub">Berikut ringkasan aktivitas hari ini.</p>
+      </div>
     </section>
 
     <div class="dashboard-grid">
@@ -152,7 +152,7 @@
           </div>
 
           <!-- Kamera 1: Kelas A -->
-          <article class="cam-pane active offline" id="card-cam-kelas" data-cam="kelas">
+          <article class="cam-pane active" id="card-cam-kelas" data-cam="kelas">
             <div class="video-wrapper" id="wrapper-kelas">
               <img class="video-stream" id="stream-kelas" alt="Aliran video Kamera Kelas A" crossorigin="anonymous">
 
@@ -165,15 +165,14 @@
               <span class="cam-status-pill status-safe-pill" id="badge-status-kelas">AMAN / NORMAL</span>
               <span class="cam-control-pill" id="control-info-kelas" hidden></span>
 
-              <div class="offline-overlay">
-                <div class="offline-icon"><svg class="ic">
-                    <use href="#i-ban" />
-                  </svg></div>
-                <h3>Kamera Offline</h3>
-                <p>Sedang dalam Perbaikan</p>
-                <button class="pill-light" type="button" onclick="initCameraStreams()"><svg class="ic">
-                    <use href="#i-refresh" />
-                  </svg> Coba Hubungkan Ulang</button>
+              <div class="offline-overlay" id="offline-kelas">
+                <div class="offline-icon"><svg class="ic"><use href="#i-ban" /></svg></div>
+                <h3 id="offline-title-kelas">Menunggu status kamera</h3>
+                <p id="offline-detail-kelas">Menghubungkan ke server...</p>
+                <div class="offline-actions">
+                  <button class="pill-light cam-control" id="offline-action-kelas" type="button" data-cam="cam_kelas_a" hidden></button>
+                  <button class="pill-light" id="offline-retry-kelas" type="button" data-retry="cam_kelas_a" hidden>Coba Lagi</button>
+                </div>
               </div>
 
               <div class="video-bottom-right">
@@ -195,7 +194,7 @@
           </article>
 
           <!-- Kamera 2: Gerbang -->
-          <article class="cam-pane offline" id="card-cam-gerbang" data-cam="gerbang">
+          <article class="cam-pane" id="card-cam-gerbang" data-cam="gerbang">
             <div class="video-wrapper" id="wrapper-gerbang">
               <img class="video-stream" id="stream-gerbang" alt="Aliran video Kamera Gerbang" crossorigin="anonymous">
 
@@ -208,15 +207,14 @@
               <span class="cam-status-pill status-safe-pill" id="badge-status-gerbang">AMAN / NORMAL</span>
               <span class="cam-control-pill" id="control-info-gerbang" hidden></span>
 
-              <div class="offline-overlay">
-                <div class="offline-icon"><svg class="ic">
-                    <use href="#i-ban" />
-                  </svg></div>
-                <h3>Kamera Offline</h3>
-                <p>Sedang dalam Perbaikan</p>
-                <button class="pill-light" type="button" onclick="initCameraStreams()"><svg class="ic">
-                    <use href="#i-refresh" />
-                  </svg> Coba Hubungkan Ulang</button>
+              <div class="offline-overlay" id="offline-gerbang">
+                <div class="offline-icon"><svg class="ic"><use href="#i-ban" /></svg></div>
+                <h3 id="offline-title-gerbang">Menunggu status kamera</h3>
+                <p id="offline-detail-gerbang">Menghubungkan ke server...</p>
+                <div class="offline-actions">
+                  <button class="pill-light cam-control" id="offline-action-gerbang" type="button" data-cam="cam_gerbang" hidden></button>
+                  <button class="pill-light" id="offline-retry-gerbang" type="button" data-retry="cam_gerbang" hidden>Coba Lagi</button>
+                </div>
               </div>
 
               <div class="video-bottom-right">
@@ -248,7 +246,7 @@
         <section class="card alert-panel">
           <div class="panel-header">
             <div class="panel-title">
-              <h2>Pusat Peringatan &amp; Notifikasi</h2>
+              <h2>Notifikasi Insiden</h2>
               <span class="badge-count" id="badge-unresolved-count">0</span>
             </div>
             <div class="filter-group">
@@ -266,40 +264,55 @@
             <div><small>Pelanggaran zona</small><b id="metric-zones">0</b></div>
           </div>
 
-          <div class="alert-list" id="alert-feed">
+          <div class="alert-list" id="alert-feed" aria-live="polite">
             <div class="alert-empty">
-              <div style="font-size: 2.2rem; margin-bottom: 0.5rem;">🛡️</div>
-              <p>Memuat riwayat alert dari modul Safety AI...</p>
+              <svg class="ic" aria-hidden="true"><use href="#i-history" /></svg>
+              <p>Memuat riwayat insiden...</p>
             </div>
           </div>
         </section>
       </div>
 
       <aside class="col-side">
-      <section class="card status-card">
-        <div class="status-card-head">
-          <h2>Status Kamera</h2>
-          <span class="status-live"><span class="rec-dot"></span> LIVE</span>
-        </div>
-        <div class="camera-status-row">
-          <span class="status-mark" id="side-dot-kelas" aria-hidden="true"></span>
-          <div class="status-copy">
-            <b>Kelas A</b>
-            <small id="side-status-kelas">Memuat status...</small>
+        <section class="card date-card">
+          <div class="date-icon"><svg class="ic" aria-hidden="true"><use href="#i-calendar" /></svg></div>
+          <div class="date-copy">
+            <span class="date-label">Hari ini · WIB</span>
+            <b id="today-date">--</b>
+            <small id="digital-clock">--:--:-- WIB</small>
           </div>
-          <button class="status-control cam-control" type="button" data-cam="cam_kelas_a" hidden>Matikan</button>
-        </div>
-        <div class="camera-status-row">
-          <span class="status-mark" id="side-dot-gerbang" aria-hidden="true"></span>
-          <div class="status-copy">
-            <b>Gerbang</b>
-            <small id="side-status-gerbang">Memuat status...</small>
+        </section>
+
+        <section class="card status-card">
+          <div class="status-card-head">
+            <h2>Status Kamera</h2>
+            <span class="status-live" id="status-live-label"><span class="rec-dot"></span> LIVE</span>
           </div>
-          <button class="status-control cam-control" type="button" data-cam="cam_gerbang" hidden>Matikan</button>
-        </div>
-        <p class="status-note">Mati manual selalu mengalahkan jadwal. Kamera kelas aktif 06.00–13.00 WIB,
-          gerbang 24 jam.</p>
-      </section>
+          <div class="camera-status-row">
+            <span class="status-mark" id="side-dot-kelas" aria-hidden="true"></span>
+            <div class="status-copy">
+              <b>Kelas A</b>
+              <small id="side-status-kelas">Memuat status...</small>
+            </div>
+            <div class="status-actions">
+              <button class="status-control cam-control" type="button" data-cam="cam_kelas_a" hidden>Matikan</button>
+              <button class="status-reset cam-reset" type="button" data-cam="cam_kelas_a" hidden>Ikuti jadwal</button>
+            </div>
+          </div>
+          <div class="camera-status-row">
+            <span class="status-mark" id="side-dot-gerbang" aria-hidden="true"></span>
+            <div class="status-copy">
+              <b>Gerbang</b>
+              <small id="side-status-gerbang">Memuat status...</small>
+            </div>
+            <div class="status-actions">
+              <button class="status-control cam-control" type="button" data-cam="cam_gerbang" hidden>Matikan</button>
+              <button class="status-reset cam-reset" type="button" data-cam="cam_gerbang" hidden>Ikuti jadwal</button>
+            </div>
+          </div>
+          <p class="status-note">Default: kelas 06.00–13.00 WIB, gerbang 24 jam. Mati manual paling mutlak;
+            admin dapat menyalakan di luar jadwal. “Ikuti jadwal” menghapus override.</p>
+        </section>
         <!-- Kartu statistik -->
         <section class="stat-grid">
           <div class="card stat">
@@ -555,7 +568,7 @@
     </div>
   </div>
 
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="js/app.js"></script>
   <script src="js/ui.js"></script>

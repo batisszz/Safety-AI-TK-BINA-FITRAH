@@ -279,14 +279,6 @@ textarea:focus-visible {
   align-items: stretch;
 }
 
-.dashboard-topbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 1.5rem;
-  flex-wrap: wrap;
-}
-
 .dashboard-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 288px;
@@ -317,16 +309,15 @@ textarea:focus-visible {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .col-side .stat-grid {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 680px) {
   .page {
     padding: 1rem 0.75rem 2rem;
-    gap: 1rem;
-  }
-
-  .dashboard-topbar {
-    align-items: flex-start;
     gap: 1rem;
   }
 
@@ -345,7 +336,6 @@ textarea:focus-visible {
 
 /* Hero */
 .hero {
-  flex: 1 1 420px;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -543,11 +533,11 @@ textarea:focus-visible {
   animation: pulse 1.5s infinite;
 }
 
-.cam-pane.offline .cam-status-pill {
+.cam-pane.camera-off .cam-status-pill {
   display: none;
 }
 
-/* Tampilan kamera offline */
+/* Overlay frame: alasan mati ditulis eksplisit, bukan sekadar "offline". */
 .offline-overlay {
   position: absolute;
   inset: 0;
@@ -558,34 +548,53 @@ textarea:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
+  padding: 1.5rem;
   text-align: center;
 }
 
-.cam-pane.offline .offline-overlay {
+.cam-pane.camera-off .offline-overlay {
   display: flex;
 }
 
 .offline-icon {
-  width: 46px;
-  height: 46px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   background: #eeeaf6;
   color: #8a85a0;
   display: grid;
   place-items: center;
-  font-size: 1.4rem;
-  margin-bottom: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+
+.cam-pane.is-manual .offline-icon {
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+}
+
+.cam-pane.is-schedule .offline-icon {
+  background: var(--status-warning-bg);
+  color: var(--status-warning);
 }
 
 .offline-overlay h3 {
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: 800;
 }
 
 .offline-overlay p {
-  font-size: 0.72rem;
-  color: var(--text-muted);
+  max-width: 36ch;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
   margin-bottom: 0.6rem;
+}
+
+.offline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
 }
 
 .telemetry {
@@ -701,12 +710,11 @@ textarea:focus-visible {
    KARTU TANGGAL + STATUS KONTROL KAMERA
    ========================================================================== */
 .date-card {
-  flex: 0 0 auto;
-  display: inline-flex;
+  width: 100%;
+  display: flex;
   align-items: center;
   gap: 0.75rem;
-  min-width: 236px;
-  padding: 0.7rem 1rem;
+  padding: 1rem;
 }
 
 .date-icon {
@@ -718,17 +726,27 @@ textarea:focus-visible {
   display: grid;
   place-items: center;
   font-size: 1rem;
+  flex: 0 0 auto;
 }
 
 .date-copy {
   min-width: 0;
 }
 
+.date-label {
+  display: block;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
 .date-card b {
   display: block;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .date-card small {
@@ -766,6 +784,16 @@ textarea:focus-visible {
   background: var(--status-danger-bg);
   border-radius: 999px;
   padding: 0.2rem 0.5rem;
+}
+
+.status-live.is-idle {
+  color: var(--text-secondary);
+  background: var(--bg-main);
+}
+
+.status-live.is-idle .rec-dot {
+  animation: none;
+  background: var(--text-muted);
 }
 
 .camera-status-row {
@@ -812,6 +840,14 @@ textarea:focus-visible {
   line-height: 1.35;
 }
 
+.status-actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
 .status-control {
   flex: 0 0 auto;
   min-height: 32px;
@@ -828,6 +864,17 @@ textarea:focus-visible {
 .status-control:hover {
   background: var(--primary-soft);
   border-color: var(--primary-line);
+}
+
+.status-reset {
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.62rem;
+  font-weight: 600;
+  padding: 0.1rem 0.2rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .status-note {
@@ -937,28 +984,28 @@ textarea:focus-visible {
 }
 
 .alert-summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 0.5rem;
-  padding: 0.9rem 1.25rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .alert-summary div {
-  background: var(--bg-main);
-  border-radius: 10px;
-  padding: 0.55rem 0.8rem;
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  gap: 0.4rem;
 }
 
 .alert-summary small {
-  font-size: 0.6rem;
+  font-size: 0.64rem;
   color: var(--text-secondary);
 }
 
 .alert-summary b {
-  font-size: 1.15rem;
+  font-size: 0.9rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .alert-summary b.red {
@@ -966,84 +1013,92 @@ textarea:focus-visible {
 }
 
 .alert-list {
-  padding: 1rem 1.25rem 1.25rem;
+  padding: 0.75rem 1.25rem 1.25rem;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  max-height: 460px;
+  gap: 0.5rem;
+  max-height: 430px;
   overflow-y: auto;
 }
 
 .alert-empty {
   text-align: center;
-  padding: 2.2rem 1rem;
+  padding: 1.75rem 1rem;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
+}
+
+.alert-empty .ic {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 0.4rem;
+}
+
+.alert-empty p {
+  margin: 0;
+}
+
+.alert-empty span {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  margin-top: 0.25rem;
 }
 
 .alert-card {
   background: #fff;
   border: 1px solid var(--border-color);
-  border-left: 4px solid var(--border-light);
-  border-radius: 12px;
-  padding: 0.8rem 1rem;
+  border-left: 3px solid var(--border-light);
+  border-radius: 10px;
+  padding: 0.7rem 0.85rem;
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 1rem;
-  align-items: center;
-  animation: slideIn 0.3s ease-out;
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.alert-card:hover {
-  background: var(--bg-card-hover);
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem;
+  align-items: start;
 }
 
 .alert-card.level-2 {
   border-left-color: var(--status-danger);
-  background: #fff8f9;
 }
 
 .alert-card.level-1 {
   border-left-color: var(--status-warning);
-  background: #fffaf0;
 }
 
 .alert-card.resolved {
-  opacity: 0.7;
   border-left-color: var(--status-safe);
 }
 
+.alert-card.resolved .alert-type-badge {
+  color: var(--text-secondary);
+}
+
 .alert-icon-box {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   display: grid;
   place-items: center;
-  font-size: 1.2rem;
+}
+
+.alert-icon-box .ic {
+  width: 16px;
+  height: 16px;
 }
 
 .alert-icon-box.danger {
   background: var(--status-danger-bg);
+  color: var(--status-danger);
 }
 
 .alert-icon-box.warning {
   background: var(--status-warning-bg);
+  color: var(--status-warning);
 }
 
 .alert-icon-box.safe {
   background: var(--status-safe-bg);
+  color: var(--status-safe);
 }
 
 .alert-body {
@@ -1112,7 +1167,10 @@ textarea:focus-visible {
 .alert-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 0.5rem;
+  margin-top: 0.15rem;
 }
 
 .alert-snapshot-thumb {
@@ -1136,8 +1194,7 @@ textarea:focus-visible {
   }
 
   .alert-actions {
-    grid-column: 1 / -1;
-    justify-content: flex-end;
+    justify-content: flex-start;
   }
 }
 
@@ -1403,7 +1460,10 @@ textarea:focus-visible {
   font-size: 0.75rem;
   font-weight: 500;
   padding: 0.65rem 1.1rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 10px;
+  max-width: min(90vw, 420px);
+  text-align: center;
   opacity: 0;
   pointer-events: none;
   transition: all 0.25s;

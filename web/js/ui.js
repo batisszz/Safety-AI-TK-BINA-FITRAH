@@ -34,14 +34,6 @@
         });
     });
 
-    // ---------- Status offline/online per kamera ----------
-    document.querySelectorAll(".cam-pane").forEach((pane) => {
-        const img = pane.querySelector(".video-stream");
-        if (!img) return;
-        img.addEventListener("load", () => pane.classList.remove("offline"));
-        img.addEventListener("error", () => pane.classList.add("offline"));
-    });
-
     // ---------- "Anak Terdeteksi" mengikuti data telemetri kamera kelas ----------
     const tracksEl = document.getElementById("tracks-kelas");
     const detectedEl = document.getElementById("stat-detected");

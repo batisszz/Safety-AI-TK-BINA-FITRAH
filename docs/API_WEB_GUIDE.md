@@ -76,12 +76,24 @@ Frontend memakai `fetch(..., { credentials: "include" })` dan `new EventSource(u
 ### A. Video Streaming & Frame
 | Endpoint | Method | Keterangan |
 |---|---|---|
-| `/api/cameras` | `GET` | Mengambil status, FPS aktual, latency, jadwal, dan status aktif/mati tiap kamera |
-| `/api/cameras/controls` | `GET` | Status ON/OFF semua kamera dari Firestore |
-| `/api/cameras/{camera_id}/control` | `GET` | Status ON/OFF satu kamera |
-| `/api/cameras/{camera_id}/control` | `POST` | Nyalakan/matikan kamera (admin & guru); tersimpan permanen di Firestore |
-| `/api/cameras/{camera_id}/stream` | `GET` | Aliran video MJPEG (`multipart/x-mixed-replace`) dengan visual anotasi; 403 bila kamera mati |
-| `/api/cameras/{camera_id}/frame` | `GET` | Mengambil satu frame JPEG terbaru dari kamera; 503 bila kamera mati |
+| `/api/cameras` | `GET` | Status, FPS, latency, `mode`, `reason`, `in_schedule`, `schedule_start`, `updated_by`, dan `updated_at` tiap kamera |
+| `/api/cameras/controls` | `GET` | Mode kontrol semua kamera dari Firestore |
+| `/api/cameras/{camera_id}/control` | `GET` | Mode kontrol satu kamera |
+| `/api/cameras/{camera_id}/control` | `POST` | Atur `mode`: `auto` (ikuti jadwal), `off` (mati manual), `on` (override admin di luar jadwal). Field lama `enabled` masih diterima: `false` = `off`, `true` = `auto` |
+| `/api/cameras/{camera_id}/stream` | `GET` | Aliran video MJPEG (`multipart/x-mixed-replace`) dengan anotasi; 403 bila kamera mati |
+| `/api/cameras/{camera_id}/frame` | `GET` | Frame JPEG terbaru; 403 bila kamera mati |
+
+Aturan kontrol kamera:
+
+- Default `auto`: kelas aktif **06.00–13.00 WIB**, gerbang **24 jam**.
+- `off` paling mutlak, mengalahkan jadwal maupun `on`; tersimpan di Firestore.
+- `on` hanya untuk role `admin`; dipakai untuk menyalakan kelas di luar 06.00–13.00 WIB.
+  Jadwal tidak diubah — kamera lain tetap otomatis.
+- `POST {"mode":"off"}` mematikan; `{"mode":"auto"}` menghapus override;
+  `{"mode":"on"}` menyalakan manual di luar jadwal.
+- Respons 403 memakai `detail.code`: `CAMERA_MANUALLY_OFF` atau
+  `CAMERA_OUT_OF_SCHEDULE`, disertai pesan alasan. Overlay frame dashboard
+  menampilkan alasan yang sama (dimatikan oleh siapa / jadwal kapan kembali aktif).
 
 ### B. Alerts & Server-Sent Events (SSE)
 | Endpoint | Method | Keterangan |
