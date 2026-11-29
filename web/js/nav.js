@@ -1,6 +1,6 @@
 /**
  * Navigasi halaman (Dashboard / Manajemen Akun) tanpa reload.
- * Status admin dicek ulang dari sesi cookie yang sama dengan API.
+ * Sidebar berupa drawer yang dibuka dari tombol ikon di navbar kiri.
  */
 (function () {
   "use strict";
@@ -19,6 +19,21 @@
   function viewFromHash() {
     const value = window.location.hash.replace(/^#/, "");
     return VIEWS.has(value) ? value : "dashboard";
+  }
+
+  function openSidebar() {
+    document.getElementById("app-sidebar")?.classList.add("open");
+    document.getElementById("sidebar-backdrop")?.classList.add("open");
+    document.getElementById("btn-open-sidebar")?.setAttribute("aria-expanded", "true");
+    document.getElementById("app-sidebar")?.setAttribute("aria-hidden", "false");
+    document.querySelector(".side-nav:not([hidden])")?.focus();
+  }
+
+  function closeSidebar() {
+    document.getElementById("app-sidebar")?.classList.remove("open");
+    document.getElementById("sidebar-backdrop")?.classList.remove("open");
+    document.getElementById("btn-open-sidebar")?.setAttribute("aria-expanded", "false");
+    document.getElementById("app-sidebar")?.setAttribute("aria-hidden", "true");
   }
 
   function setView(view, updateHash = true) {
@@ -62,6 +77,14 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("btn-open-sidebar")?.addEventListener("click", openSidebar);
+    document.getElementById("btn-close-sidebar")?.addEventListener("click", closeSidebar);
+    document.getElementById("sidebar-backdrop")?.addEventListener("click", closeSidebar);
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeSidebar();
+    });
+
     document.querySelectorAll("[data-view]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const target = btn.dataset.view;
@@ -70,6 +93,7 @@
           return;
         }
         setView(target);
+        closeSidebar();
       });
     });
 

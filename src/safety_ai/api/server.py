@@ -34,6 +34,7 @@ from ..firebase import build_alert_store
 from .alerts import EventBroadcaster
 from .auth import configure_auth, current_user, require_auth
 from .camera_controls import resolve_mode
+from .camera_schedules import valid_time
 from .auth_routes import router as auth_router
 from .playback import VIDEO_MEDIA_TYPES, resolve_playback_path
 from .streamer import CameraManager
@@ -70,6 +71,13 @@ class CameraControlRequest(BaseModel):
     enabled: Optional[bool] = Field(None, description="Kompatibilitas lama: true = auto, false = off")
 
 
+class CameraScheduleRequest(BaseModel):
+    start: Optional[str] = Field(None, description="Jam mulai HH:MM (WIB)")
+    end: Optional[str] = Field(None, description="Jam selesai HH:MM (WIB)")
+    always: bool = Field(False, description="true = jalankan 24 jam tanpa jadwal")
+    reset: bool = Field(False, description="true = hapus override, kembali ke jadwal bawaan")
+
+
 class SetSourceRequest(BaseModel):
     type: str = Field(..., description="file | webcam | rtsp | browser")
     path: Optional[str] = None
@@ -95,8 +103,9 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         logger_name = "safety_ai.api"
         print(f"[{logger_name}] Memulai camera streamer untuk {len(global_config.cameras)} kamera...", flush=True)
         camera_manager.start_all()
-        # Status ON/OFF diambil sekali dari Firestore; setelah itu memakai cache.
+        # Status ON/OFF & jadwal diambil sekali dari Firestore; setelah itu cache.
         camera_manager.prime_controls()
+        camera_manager.prime_schedules()
 
         # Coba kirim outbox akun lokal ke Firestore SIA secara berkala. Bila
         # kredensial SIA tidak tersedia, loop ini tidak dijalankan.
@@ -188,7 +197,7 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         elif reason == "jadwal":
             schedule = info.get("schedule") or "jadwal aktif"
             message = (f"Kamera di luar jadwal ({schedule}). AI idle otomatis; "
-                       "admin dapat menyalakan sementara lewat panel Status Kamera.")
+                       "admin dapat menyalakan sementara lewat panel Kelola Kamera.")
             code = "CAMERA_OUT_OF_SCHEDULE"
         else:
             message = "Kamera sedang tidak aktif."
@@ -235,6 +244,40 @@ def get_app(config_path: str = "configs/default.yaml", run_name: Optional[str] =
         if state is None:
             raise HTTPException(status_code=404, detail=f"Kamera '{camera_id}' tidak ditemukan")
         return {"camera_id": camera_id, **state}
+
+    @api_app.post("/api/cameras/{camera_id}/schedule", summary="Atur jadwal aktif kamera")
+    async def set_camera_schedule(camera_id: str, req: CameraScheduleRequest,
+                                  user=Depends(require_auth)):
+        """Simpan jadwal per kamera; reset menghapus override ke jadwal bawaan."""
+        if not camera_manager:
+            raise HTTPException(status_code=503, detail="Camera manager belum siap")
+
+        if req.reset:
+            if not camera_manager.reset_schedule(camera_id):
+                raise HTTPException(status_code=404, detail=f"Kamera '{camera_id}' tidak ditemukan")
+        else:
+            start, end = (None, None) if req.always else (req.start, req.end)
+            if not req.always and (
+                not valid_time(start) or not valid_time(end) or start.strip() == end.strip()
+            ):
+                raise HTTPException(status_code=400, detail={
+                    "code": "INVALID_CAMERA_SCHEDULE",
+                    "message": "Jam mulai dan selesai harus HH:MM dan tidak sama.",
+                })
+            try:
+                state = camera_manager.set_schedule(
+                    camera_id, start=start, end=end, enabled=not req.always,
+                    updated_by=getattr(user, "email", "") or "",
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail={
+                    "code": "INVALID_CAMERA_SCHEDULE", "message": str(exc),
+                }) from exc
+            if state is None:
+                raise HTTPException(status_code=404, detail=f"Kamera '{camera_id}' tidak ditemukan")
+
+        info = camera_manager.control_info(camera_id) or {}
+        return {"camera_id": camera_id, **info}
 
     @api_app.get("/api/cameras/{camera_id}/source", summary="Konfigurasi sumber kamera aktif")
     async def get_camera_source(camera_id: str, user=Depends(require_auth)):

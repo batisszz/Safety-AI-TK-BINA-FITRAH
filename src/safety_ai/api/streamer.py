@@ -27,6 +27,7 @@ from ..service.runner import build_modules, union_crop
 from ..service.schedule import ActiveHours
 from ..sources.sources import FileSource, open_source
 from .camera_controls import MODE_AUTO, MODE_OFF, MODE_ON, camera_controls, normalize_mode
+from .camera_schedules import camera_schedules
 from ..testing.simulate import class_scenario, gate_scenario
 from ..types import Frame, FrameContext
 from .alerts import AlertStore, BroadcasterSink, EventBroadcaster
@@ -80,7 +81,10 @@ class CameraStreamer:
 
         # Kontrol manual (Firestore) + jadwal aktif.
         # auto = ikuti jadwal, off = mati manual (mutlak), on = override admin.
-        self.active_hours = ActiveHours.from_raw(getattr(cam, "active_hours", None))
+        self._base_active_hours = ActiveHours.from_raw(getattr(cam, "active_hours", None))
+        self.active_hours = self._base_active_hours
+        self._schedule_source = "bawaan"
+        self._schedule_meta: dict[str, Any] = {}
         self._mode = MODE_AUTO
         self._enabled = True  # mirror untuk kompatibilitas; false hanya bila mode=off
         self._control_meta: dict[str, Any] = {}
@@ -130,8 +134,30 @@ class CameraStreamer:
         if was_active and not self.is_active():
             self.clear_frames()
 
+    def _apply_schedule(self, state: Optional[dict[str, Any]]) -> None:
+        """Terapkan jadwal dari Firestore; ``None`` = jadwal bawaan YAML."""
+        was_active = self.is_active()
+        if state is None:
+            self.active_hours = self._base_active_hours
+            self._schedule_source = "bawaan"
+        elif not state.get("enabled"):
+            self.active_hours = None  # sengaja 24 jam
+            self._schedule_source = "24 jam"
+        else:
+            self.active_hours = ActiveHours(
+                start=state["start"], end=state["end"],
+                timezone=state.get("timezone") or "Asia/Jakarta",
+            )
+            self._schedule_source = "kustom"
+        self._schedule_meta = {
+            "updated_at": state.get("updated_at") if state else None,
+            "updated_by": state.get("updated_by") if state else None,
+        }
+        if was_active and not self.is_active():
+            self.clear_frames()
+
     def sync_enabled(self) -> bool:
-        """Ambil status manual dari cache Firestore (maks sekali per 30 detik)."""
+        """Ambil status manual & jadwal dari cache Firestore (maks 30 detik)."""
         now = time.monotonic()
         if now - self._last_control_check >= 30:
             self._last_control_check = now
@@ -139,7 +165,27 @@ class CameraStreamer:
                 self._apply_control(camera_controls.get(self.cam.id))
             except Exception as exc:  # jangan sampai kamera mati karena error baca
                 logger.debug(f"Gagal sinkron status {self.cam.id}: {exc}")
+            try:
+                self._apply_schedule(camera_schedules.get(self.cam.id))
+            except Exception as exc:  # jadwal rusak tidak boleh mematikan kamera
+                logger.debug(f"Gagal sinkron jadwal {self.cam.id}: {exc}")
         return self.is_active()
+
+    def set_schedule(self, *, start: Optional[str] = None, end: Optional[str] = None,
+                     enabled: bool = True, updated_by: str = "") -> dict[str, Any]:
+        """Simpan jadwal baru, terapkan langsung di proses ini."""
+        state = camera_schedules.set(
+            self.cam.id, start, end, enabled=enabled, updated_by=updated_by,
+        )
+        self._apply_schedule(state)
+        self._last_control_check = time.monotonic()
+        return state
+
+    def reset_schedule(self) -> None:
+        """Hapus override jadwal supaya kembali ke jadwal bawaan."""
+        camera_schedules.delete(self.cam.id)
+        self._apply_schedule(None)
+        self._last_control_check = time.monotonic()
 
     def set_mode(self, mode: str, updated_by: str = "") -> dict[str, Any]:
         """Tulis mode manual ke Firestore dan terapkan langsung di proses ini."""
@@ -163,6 +209,10 @@ class CameraStreamer:
             "reason": self.disabled_reason(),
             "schedule": self.active_hours.label() if self.active_hours else None,
             "schedule_start": self.active_hours.start if self.active_hours else None,
+            "schedule_end": getattr(self.active_hours, "end", None) if self.active_hours else None,
+            "schedule_source": getattr(self, "_schedule_source", "bawaan"),
+            "schedule_updated_at": getattr(self, "_schedule_meta", {}).get("updated_at"),
+            "schedule_updated_by": getattr(self, "_schedule_meta", {}).get("updated_by"),
         }
         info.update(self._control_meta)
         return info
@@ -516,6 +566,8 @@ class CameraStreamer:
                 "reason": self.disabled_reason(),
                 "schedule": self.active_hours.label() if self.active_hours else None,
                 "schedule_start": self.active_hours.start if self.active_hours else None,
+                "schedule_end": getattr(self.active_hours, "end", None) if self.active_hours else None,
+                "schedule_source": getattr(self, "_schedule_source", "bawaan"),
                 "updated_at": self._control_meta.get("updated_at"),
                 "updated_by": self._control_meta.get("updated_by"),
             }
@@ -590,9 +642,27 @@ class CameraManager:
         streamer = self.get_streamer(camera_id)
         return streamer.set_enabled(enabled, updated_by) if streamer else None
 
+    def set_schedule(self, camera_id: str, *, start: Optional[str] = None,
+                     end: Optional[str] = None, enabled: bool = True,
+                     updated_by: str = "") -> Optional[dict[str, Any]]:
+        streamer = self.get_streamer(camera_id)
+        return (streamer.set_schedule(start=start, end=end, enabled=enabled,
+                                      updated_by=updated_by) if streamer else None)
+
+    def reset_schedule(self, camera_id: str) -> bool:
+        streamer = self.get_streamer(camera_id)
+        if not streamer:
+            return False
+        streamer.reset_schedule()
+        return True
+
     def prime_controls(self) -> None:
         """Muat status ON/OFF dari Firestore sekali saat startup."""
         camera_controls.prime(self.streamers.keys())
+
+    def prime_schedules(self) -> None:
+        """Muat jadwal kustom dari Firestore sekali saat startup."""
+        camera_schedules.prime(self.streamers.keys())
 
     def get_all_stats(self) -> list[dict[str, Any]]:
         return [s.get_stats() for s in self.streamers.values()]

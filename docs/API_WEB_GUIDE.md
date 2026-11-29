@@ -80,6 +80,7 @@ Frontend memakai `fetch(..., { credentials: "include" })` dan `new EventSource(u
 | `/api/cameras/controls` | `GET` | Mode kontrol semua kamera dari Firestore |
 | `/api/cameras/{camera_id}/control` | `GET` | Mode kontrol satu kamera |
 | `/api/cameras/{camera_id}/control` | `POST` | Atur `mode`: `auto` (ikuti jadwal), `off` (mati manual), `on` (override admin di luar jadwal). Field lama `enabled` masih diterima: `false` = `off`, `true` = `auto` |
+| `/api/cameras/{camera_id}/schedule` | `POST` | Atur jadwal per kamera: `{"start":"07:30","end":"15:00"}`, `{"always":true}` untuk 24 jam, atau `{"reset":true}` untuk kembali ke jadwal bawaan. Tersimpan di Firestore `camera_schedules` |
 | `/api/cameras/{camera_id}/stream` | `GET` | Aliran video MJPEG (`multipart/x-mixed-replace`) dengan anotasi; 403 bila kamera mati |
 | `/api/cameras/{camera_id}/frame` | `GET` | Frame JPEG terbaru; 403 bila kamera mati |
 | `/api/cameras/{camera_id}/source` | `GET` / `POST` | Lihat/ganti sumber kamera (`file`, `webcam`, `rtsp`, `browser`) |
@@ -184,9 +185,10 @@ Website akan otomatis terhubung ke API di `http://localhost:8000`. Jika URL API 
 
 ## 5. Fitur Interaktif Web Dashboard
 
-- **Navigasi Halaman**: Sidebar berisi **Dashboard** dan **Manajemen Akun** (hanya admin). Perpindahan memakai hash `#dashboard` / `#accounts` tanpa reload dan tanpa mengubah sesi cookie.
+- **Navigasi Halaman**: Tombol ikon di kiri navbar membuka drawer sidebar berisi **Dashboard** dan **Manajemen Akun** (hanya admin). Perpindahan memakai hash `#dashboard` / `#accounts` tanpa reload; drawer tertutup otomatis setelah memilih menu atau menekan Escape.
 - **Audio Chime Otomatis**: Menghasilkan suara peringatan lembut untuk Level 1 dan suara alarm bahaya untuk Level 2 menggunakan Web Audio API murni (tanpa file mp3 eksternal).
 - **Verifikasi Insiden**: Guru dapat mengklik tombol "Periksa" pada kartu alert untuk melihat snapshot resolusi penuh, memasukkan nama guru piket, catatan penanganan, dan memilih status (*Verifikasi Valid / Alarm Palsu / Selesai*).
-- **Kelola Kamera**: Panel kanan dashboard berisi status, mode, jadwal, tombol nyalakan/matikan, **Ikuti jadwal**, **Playback**, **Sumber**, serta **ROI Gerbang**. Status tersimpan di Firestore sehingga tetap berlaku setelah logout/login ulang. Mati manual mengalahkan jadwal; pengguna lain tidak bisa membuka stream/frame kamera yang mati.
-- **Jadwal Kamera Kelas**: Otomatis hanya aktif 06.00–13.00 WIB. Kamera gerbang aktif 24 jam. Frame hanya menampilkan video, overlay alasan mati, layar penuh, dan foto — tanpa badge alert di pojok frame.
+- **Kelola Kamera**: Satu panel di dashboard berisi tanggal, status, mode, jadwal, dan aksi tiap kamera: nyalakan/matikan, **Jadwal**, **Playback**, **Sumber**, serta **ROI Gerbang**. Status dan jadwal tersimpan di Firestore sehingga tetap berlaku setelah logout/login ulang. Mati manual mengalahkan jadwal; pengguna lain tidak bisa membuka stream/frame kamera yang mati.
+- **Jadwal per Kamera**: Tombol **Jadwal** membuka modal untuk menentukan jam mulai/selesai, memilih 24 jam, atau kembali ke jadwal bawaan. Default: kelas 06.00–13.00 WIB, gerbang 24 jam. Frame hanya menampilkan video, overlay alasan mati, layar penuh, dan foto — tanpa badge alert di pojok frame.
+- **Manajemen Akun**: Satu card berisi daftar akun, ringkasan, dan tombol **Tambah Akun** yang membuka modal terpisah.
 - **Playback Rekaman**: Memutar file video dari `data/raw` / `data` melalui endpoint yang membatasi akses hanya pada folder tersebut.

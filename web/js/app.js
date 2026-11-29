@@ -415,11 +415,6 @@ function updateCameraControl(cam) {
     btn.dataset.enabled = String(mode !== "off");
   });
 
-  document.querySelectorAll(`.cam-reset[data-cam="${cameraId}"]`).forEach((btn) => {
-    btn.hidden = !canControl || mode === "auto";
-    btn.dataset.mode = "auto";
-  });
-
   syncStreamWithState(suffix, cam);
   renderCameraOverlay(suffix);
 }
@@ -1117,6 +1112,106 @@ window.addEventListener("resize", () => {
 });
 
 // ==========================================================================
+// Jadwal kamera (dipanggil dari tombol "Jadwal" di panel Kelola Kamera)
+// ==========================================================================
+let scheduleCameraId = null;
+
+function scheduleCameraLabel(cameraId) {
+  return cameraId === CAMERA_IDS.kelas ? "Kelas A" : "Gerbang";
+}
+
+function openScheduleModal(cameraId) {
+  scheduleCameraId = cameraId;
+  const cam = cameraStates[cameraSuffix(cameraId)] || {};
+  const match = String(cam.schedule || "").match(/(\d{2}:\d{2})\s*[–-]\s*(\d{2}:\d{2})/);
+  const startInput = document.getElementById("schedule-start");
+  const endInput = document.getElementById("schedule-end");
+  const resetInput = document.getElementById("schedule-reset");
+  const always = !cam.schedule || cam.schedule_source === "24 jam";
+
+  if (startInput) startInput.value = cam.schedule_start || match?.[1] || "06:00";
+  if (endInput) endInput.value = cam.schedule_end || match?.[2] || "13:00";
+  if (resetInput) resetInput.checked = false;
+
+  document.querySelector(`input[name="schedule-mode"][value="${always ? "always" : "range"}"]`).checked = true;
+  setText("schedule-title", `Atur Jadwal · ${scheduleCameraLabel(cameraId)}`);
+  setText("schedule-camera", `${cameraId} · waktu WIB`);
+  setText("schedule-status", "Jadwal disimpan di server dan berlaku untuk semua pengguna.");
+  document.getElementById("schedule-status")?.classList.remove("is-error");
+  toggleScheduleFields();
+  document.getElementById("modal-schedule")?.classList.add("open");
+}
+
+function closeScheduleModal() {
+  document.getElementById("modal-schedule")?.classList.remove("open");
+  scheduleCameraId = null;
+}
+
+function toggleScheduleFields() {
+  const reset = document.getElementById("schedule-reset")?.checked;
+  const mode = document.querySelector('input[name="schedule-mode"]:checked')?.value || "range";
+  const showRange = !reset && mode === "range";
+  const range = document.getElementById("schedule-range");
+  if (range) range.hidden = !showRange;
+  ["schedule-start", "schedule-end"].forEach((id) => {
+    const input = document.getElementById(id);
+    if (input) input.required = showRange;
+  });
+  setText("schedule-save-btn", reset ? "Pakai Jadwal Bawaan" : "Simpan Jadwal");
+}
+
+async function saveSchedule(event) {
+  if (event) event.preventDefault();
+  if (!scheduleCameraId) return;
+
+  const reset = document.getElementById("schedule-reset")?.checked;
+  const mode = document.querySelector('input[name="schedule-mode"]:checked')?.value || "range";
+  const start = document.getElementById("schedule-start")?.value || "";
+  const end = document.getElementById("schedule-end")?.value || "";
+  const statusEl = document.getElementById("schedule-status");
+
+  if (!reset && mode === "range" && (!start || !end || start === end)) {
+    if (statusEl) {
+      statusEl.textContent = "Jam mulai dan selesai wajib diisi dan tidak boleh sama.";
+      statusEl.classList.add("is-error");
+    }
+    return;
+  }
+
+  const payload = reset ? { reset: true } : mode === "always"
+    ? { always: true }
+    : { start, end };
+  const button = document.getElementById("schedule-save-btn");
+  if (button) button.disabled = true;
+
+  try {
+    const res = await apiFetch(`${API_BASE}/api/cameras/${scheduleCameraId}/schedule`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      const detail = body.detail;
+      throw new Error(typeof detail === "string" ? detail : detail?.message || `HTTP ${res.status}`);
+    }
+    showToast(reset ? "Kamera kembali ke jadwal bawaan." : "Jadwal kamera berhasil disimpan.");
+    const savedCameraId = scheduleCameraId;
+    closeScheduleModal();
+    await updateTelemetry();
+    initCameraStreams();
+    renderCameraOverlay(cameraSuffix(savedCameraId));
+  } catch (e) {
+    if (statusEl) {
+      statusEl.textContent = `Gagal menyimpan jadwal: ${e.message}`;
+      statusEl.classList.add("is-error");
+    }
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+// ==========================================================================
 // Playback rekaman (dipanggil dari panel Kelola Kamera)
 // ==========================================================================
 let playbackCameraId = null;
@@ -1215,12 +1310,11 @@ function downloadSnapshot(cameraId) {
 
 function toggleAudio() {
   soundEnabled = !soundEnabled;
-  const btn = document.getElementById("btn-toggle-audio");
-  if (!btn) return;
   const icon = soundEnabled ? "i-bell" : "i-bell-off";
   const label = soundEnabled ? "Audio: Aktif" : "Audio: Senyap";
-  btn.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#${icon}" /></svg><span>${label}</span>`;
-  btn.classList.toggle("is-muted", !soundEnabled);
+  document.getElementById("audio-icon")?.querySelector("use")?.setAttribute("href", `#${icon}`);
+  setText("audio-label", label);
+  document.getElementById("btn-toggle-audio")?.classList.toggle("is-muted", !soundEnabled);
 }
 
 function setText(id, text) {
@@ -1267,7 +1361,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
-  document.querySelectorAll(".cam-control, .cam-reset").forEach((btn) => {
+  document.querySelectorAll(".cam-control").forEach((btn) => {
     btn.addEventListener("click", () => {
       const mode = btn.dataset.mode || (btn.dataset.enabled === "true" ? "off" : "auto");
       toggleCameraControl(btn.dataset.cam, mode);
@@ -1283,6 +1377,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   document.querySelectorAll("[data-source]").forEach((btn) => {
     btn.addEventListener("click", () => openSourceModal(btn.dataset.source));
+  });
+  document.querySelectorAll("[data-schedule]").forEach((btn) => {
+    btn.addEventListener("click", () => openScheduleModal(btn.dataset.schedule));
   });
   document.querySelectorAll("[data-roi]").forEach((btn) => {
     btn.addEventListener("click", () => openRoiModal(btn.dataset.roi));

@@ -97,6 +97,9 @@
       <rect x="3" y="14" width="7" height="7" rx="1" />
       <rect x="14" y="14" width="7" height="7" rx="1" />
     </symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24">
+      <path d="M4 6h16M4 12h16M4 18h16" />
+    </symbol>
     <symbol id="i-sliders" viewBox="0 0 24 24">
       <path d="M4 6h8M16 6h4M4 12h3M11 12h9M4 18h10M18 18h2" />
       <circle cx="14" cy="6" r="2" />
@@ -138,6 +141,10 @@
   <!-- ===================== HEADER ===================== -->
   <header class="navbar">
     <div class="nav-left">
+      <button class="nav-menu-btn" id="btn-open-sidebar" type="button" aria-label="Buka navigasi"
+        aria-controls="app-sidebar" aria-expanded="false">
+        <svg class="ic" aria-hidden="true"><use href="#i-menu" /></svg>
+      </button>
       <div class="logo-badge"><svg class="ic" aria-hidden="true">
           <use href="#i-cap" />
         </svg></div>
@@ -179,26 +186,29 @@
     </div>
   </header>
 
+  <!-- ===================== DRAWER NAVIGASI (dibuka dari navbar) ===================== -->
+  <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+  <aside class="sidebar" id="app-sidebar" aria-label="Navigasi utama" aria-hidden="true">
+    <div class="sidebar-head">
+      <b>Navigasi</b>
+      <button class="sidebar-close" id="btn-close-sidebar" type="button" aria-label="Tutup navigasi">
+        <svg class="ic" aria-hidden="true"><use href="#i-close" /></svg>
+      </button>
+    </div>
+    <nav class="side-nav-list">
+      <button class="side-nav active" type="button" data-view="dashboard" aria-current="page">
+        <svg class="ic" aria-hidden="true"><use href="#i-grid" /></svg>
+        <span>Dashboard</span>
+      </button>
+      <button class="side-nav" id="nav-accounts" type="button" data-view="accounts" hidden>
+        <svg class="ic" aria-hidden="true"><use href="#i-users" /></svg>
+        <span>Manajemen Akun</span>
+      </button>
+    </nav>
+  </aside>
+
   <!-- ===================== KONTEN UTAMA ===================== -->
   <div class="app-shell">
-    <aside class="sidebar" aria-label="Navigasi utama">
-      <p class="sidebar-label">Menu</p>
-      <nav class="side-nav-list">
-        <button class="side-nav active" type="button" data-view="dashboard" aria-current="page">
-          <svg class="ic" aria-hidden="true"><use href="#i-grid" /></svg>
-          <span>Dashboard</span>
-        </button>
-        <button class="side-nav" id="nav-accounts" type="button" data-view="accounts" hidden>
-          <svg class="ic" aria-hidden="true"><use href="#i-users" /></svg>
-          <span>Manajemen Akun</span>
-        </button>
-      </nav>
-      <div class="sidebar-foot">
-        <span>Safety AI</span>
-        <small>Pemantauan TK Bina Fitrah</small>
-      </div>
-    </aside>
-
     <main class="page">
       <div class="view" id="view-dashboard">
         <section class="hero">
@@ -317,18 +327,11 @@
       </div>
 
       <aside class="col-side">
-        <section class="card date-card">
-          <div class="date-icon"><svg class="ic" aria-hidden="true"><use href="#i-calendar" /></svg></div>
-          <div class="date-copy">
-            <span class="date-label">Hari ini · WIB</span>
-            <b id="today-date">--</b>
-            <small id="digital-clock">--:--:-- WIB</small>
-          </div>
-        </section>
-
         <section class="card manage-card">
           <div class="manage-head">
             <div>
+              <p class="manage-date" id="today-date">--</p>
+              <p class="manage-date-sub" id="digital-clock">--:--:-- WIB</p>
               <h2>Kelola Kamera</h2>
               <p>Status, jadwal, dan sumber pemantauan.</p>
             </div>
@@ -349,7 +352,9 @@
             </dl>
             <div class="manage-actions">
               <button class="manage-btn cam-control" type="button" data-cam="cam_kelas_a" hidden>Matikan</button>
-              <button class="manage-btn cam-reset" type="button" data-cam="cam_kelas_a" hidden>Ikuti jadwal</button>
+              <button class="manage-btn" type="button" data-schedule="cam_kelas_a">
+                <svg class="ic" aria-hidden="true"><use href="#i-calendar" /></svg> Jadwal
+              </button>
               <button class="manage-btn" type="button" data-playback="cam_kelas_a">
                 <svg class="ic" aria-hidden="true"><use href="#i-play" /></svg> Playback
               </button>
@@ -373,7 +378,9 @@
             </dl>
             <div class="manage-actions">
               <button class="manage-btn cam-control" type="button" data-cam="cam_gerbang" hidden>Matikan</button>
-              <button class="manage-btn cam-reset" type="button" data-cam="cam_gerbang" hidden>Ikuti jadwal</button>
+              <button class="manage-btn" type="button" data-schedule="cam_gerbang">
+                <svg class="ic" aria-hidden="true"><use href="#i-calendar" /></svg> Jadwal
+              </button>
               <button class="manage-btn" type="button" data-playback="cam_gerbang">
                 <svg class="ic" aria-hidden="true"><use href="#i-play" /></svg> Playback
               </button>
@@ -386,31 +393,11 @@
             </div>
           </article>
 
-          <p class="manage-note">Kelas aktif 06.00–13.00 WIB, gerbang 24 jam. Mati manual paling mutlak;
-            override admin berlaku di luar jadwal. “Ikuti jadwal” menghapus override.</p>
-        </section>
-        <!-- Kartu statistik -->
-        <section class="stat-grid">
-          <div class="card stat">
-            <div class="stat-icon"><svg class="ic">
-                <use href="#i-cap" />
-              </svg></div>
-            <div class="stat-text">
-              <small>Kelas Pantauan</small>
-              <b>TK-A</b>
-              <span class="stat-ok">Aktif</span>
-            </div>
+          <div class="manage-stats">
+            <span>Kelas pantauan <b>TK-A</b></span>
+            <span>Anak terdeteksi <b id="stat-detected">0 Anak</b></span>
           </div>
-          <div class="card stat">
-            <div class="stat-icon green"><svg class="ic">
-                <use href="#i-smile" />
-              </svg></div>
-            <div class="stat-text">
-              <small>Anak Terdeteksi</small>
-              <b id="stat-detected">0 Anak</b>
-              <span>YOLOv8 + ByteTrack</span>
-            </div>
-          </div>
+          <p class="manage-note">Matikan manual paling mutlak. Klik <b>Jadwal</b> untuk mengubah jam aktif tiap kamera.</p>
         </section>
       </aside>
     </div>
@@ -423,86 +410,49 @@
             <h1>Manajemen Akun</h1>
             <p class="hero-sub">Verifikasi guru, atur peran, dan kelola akun Safety AI.</p>
           </div>
-          <button class="btn-sm" type="button" data-view="dashboard">
-            <svg class="ic" aria-hidden="true"><use href="#i-grid" /></svg> Kembali ke Dashboard
-          </button>
         </div>
 
-        <div class="account-grid">
-          <section class="card account-create-card">
-            <div class="account-section-head">
-              <div class="account-section-icon"><svg class="ic" aria-hidden="true"><use href="#i-users" /></svg></div>
-              <div>
-                <h2>Tambah Akun</h2>
-                <p>Akun baru langsung aktif dibuat oleh admin.</p>
-              </div>
+        <section class="card account-card">
+          <div class="account-card-head">
+            <div>
+              <h2>Daftar Akun</h2>
+              <p>Pendaftaran publik menunggu verifikasi admin.</p>
             </div>
-            <form id="admin-account-form">
-              <div class="account-form-grid">
-                <div class="form-group">
-                  <label for="admin-name">Nama Lengkap</label>
-                  <input type="text" id="admin-name" class="form-control" placeholder="Nama pengguna" required>
-                </div>
-                <div class="form-group">
-                  <label for="admin-email">Email</label>
-                  <input type="email" id="admin-email" class="form-control" placeholder="guru@sekolah.id" required>
-                </div>
-                <div class="form-group">
-                  <label for="admin-password">Kata Sandi (minimal 6 karakter)</label>
-                  <input type="password" id="admin-password" class="form-control" placeholder="Kata sandi" minlength="6" required>
-                </div>
-                <div class="form-group">
-                  <label for="admin-role">Peran</label>
-                  <select id="admin-role" class="form-control">
-                    <option value="guru" selected>Guru</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                </div>
-              </div>
-              <button class="btn-sm btn-primary" id="admin-create-btn" type="submit">
-                <svg class="ic" aria-hidden="true"><use href="#i-users" /></svg> Tambah Akun
-              </button>
-            </form>
-          </section>
-
-          <section class="card account-list-card">
-            <div class="account-section-head">
-              <div class="account-section-icon"><svg class="ic" aria-hidden="true"><use href="#i-check" /></svg></div>
-              <div>
-                <h2>Daftar Akun</h2>
-                <p>Pendaftaran publik menunggu verifikasi admin.</p>
-              </div>
-              <button class="btn-sm account-refresh" type="button" onclick="loadAccounts()">
+            <div class="account-head-actions">
+              <button class="btn-sm" type="button" onclick="loadAccounts()">
                 <svg class="ic" aria-hidden="true"><use href="#i-refresh" /></svg> Muat Ulang
               </button>
+              <button class="btn-sm btn-primary" type="button" onclick="openAccountsModal()">
+                <svg class="ic" aria-hidden="true"><use href="#i-users" /></svg> Tambah Akun
+              </button>
             </div>
+          </div>
 
-            <div class="account-summary">
-              <div><small>Total akun</small><b id="account-total">0</b></div>
-              <div><small>Menunggu verifikasi</small><b id="account-pending" class="red">0</b></div>
-              <div><small>Aktif</small><b id="account-active">0</b></div>
-            </div>
+          <div class="account-summary">
+            <div><small>Total akun</small><b id="account-total">0</b></div>
+            <div><small>Menunggu verifikasi</small><b id="account-pending" class="red">0</b></div>
+            <div><small>Aktif</small><b id="account-active">0</b></div>
+          </div>
 
-            <div class="account-message" id="account-message"></div>
+          <div class="account-message" id="account-message"></div>
 
-            <div class="account-list-wrap">
-              <table class="account-table">
-                <thead>
-                  <tr>
-                    <th>Nama</th>
-                    <th>Email</th>
-                    <th>Peran</th>
-                    <th>Status</th>
-                    <th>Aksi</th>
-                  </tr>
-                </thead>
-                <tbody id="accounts-tbody">
-                  <tr><td colspan="5">Memuat akun...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </div>
+          <div class="account-list-wrap">
+            <table class="account-table">
+              <thead>
+                <tr>
+                  <th>Nama</th>
+                  <th>Email</th>
+                  <th>Peran</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="accounts-tbody">
+                <tr><td colspan="5">Memuat akun...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </section>
     </main>
   </div>
@@ -678,6 +628,92 @@
         <button class="btn-sm" onclick="closeRoiModal()">Batal</button>
         <button class="btn-sm btn-primary" onclick="saveRoiPolygon()">Simpan &amp; Terapkan ROI</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL TAMBAH AKUN (ADMIN) ===================== -->
+  <div class="modal-backdrop" id="modal-accounts">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Tambah Akun Baru</h3>
+        <button class="modal-close" type="button" onclick="closeAccountsModal()" aria-label="Tutup">
+          <svg class="ic" aria-hidden="true"><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <form id="admin-account-form">
+        <div class="modal-body">
+          <p class="modal-hint">Akun yang dibuat admin langsung aktif tanpa verifikasi.</p>
+          <div class="account-form-grid">
+            <div class="form-group">
+              <label for="admin-name">Nama Lengkap</label>
+              <input type="text" id="admin-name" class="form-control" placeholder="Nama pengguna" required>
+            </div>
+            <div class="form-group">
+              <label for="admin-email">Email</label>
+              <input type="email" id="admin-email" class="form-control" placeholder="guru@sekolah.id" required>
+            </div>
+            <div class="form-group">
+              <label for="admin-password">Kata Sandi (minimal 6 karakter)</label>
+              <input type="password" id="admin-password" class="form-control" placeholder="Kata sandi" minlength="6" required>
+            </div>
+            <div class="form-group">
+              <label for="admin-role">Peran</label>
+              <select id="admin-role" class="form-control">
+                <option value="guru" selected>Guru</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-sm" type="button" onclick="closeAccountsModal()">Batal</button>
+          <button class="btn-sm btn-primary" id="admin-create-btn" type="submit">
+            <svg class="ic" aria-hidden="true"><use href="#i-users" /></svg> Simpan Akun
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL JADWAL KAMERA ===================== -->
+  <div class="modal-backdrop" id="modal-schedule">
+    <div class="modal-box" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 id="schedule-title">Atur Jadwal Kamera</h3>
+        <button class="modal-close" type="button" onclick="closeScheduleModal()" aria-label="Tutup">
+          <svg class="ic" aria-hidden="true"><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <form id="schedule-form" onsubmit="return saveSchedule(event)">
+        <div class="modal-body">
+          <p class="modal-hint" id="schedule-camera">—</p>
+          <div class="schedule-options">
+            <label><input type="radio" name="schedule-mode" value="range" checked onchange="toggleScheduleFields()"> Rentang jam</label>
+            <label><input type="radio" name="schedule-mode" value="always" onchange="toggleScheduleFields()"> 24 jam penuh</label>
+          </div>
+          <div class="schedule-range" id="schedule-range">
+            <div class="schedule-time">
+              <div class="form-group">
+                <label for="schedule-start">Dari jam</label>
+                <input type="time" id="schedule-start" class="form-control" required>
+              </div>
+              <div class="form-group">
+                <label for="schedule-end">Sampai jam</label>
+                <input type="time" id="schedule-end" class="form-control" required>
+              </div>
+            </div>
+          </div>
+          <label class="schedule-reset-row">
+            <input type="checkbox" id="schedule-reset" onchange="toggleScheduleFields()">
+            Kembali ke jadwal bawaan (kelas 06.00–13.00, gerbang 24 jam)
+          </label>
+          <p class="schedule-status" id="schedule-status">Jadwal disimpan di server dan berlaku untuk semua pengguna.</p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-sm" type="button" onclick="closeScheduleModal()">Batal</button>
+          <button class="btn-sm btn-primary" id="schedule-save-btn" type="submit">Simpan Jadwal</button>
+        </div>
+      </form>
     </div>
   </div>
 

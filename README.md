@@ -32,7 +32,7 @@ Untuk hanya menjalankan test dan simulasi (tanpa Ultralytics): `pip install nump
 ## Coba dalam 2 menit (tanpa model, tanpa kamera)
 
 ```bash
-pytest                              # 133 test
+pytest                              # 139 test
 python tools/simulate.py            # video sintetis -> runner asli -> event JSON
 ```
 
@@ -104,7 +104,7 @@ src/safety_ai/
   service/    runner.py  health.py (drift, watchdog)
   testing/    synthetic.py simulate.py
 tools/        simulate evaluate benchmark draw_roi record_clip download_models
-tests/        133 unit test, tanpa GPU dan tanpa video nyata
+tests/        139 unit test, tanpa GPU dan tanpa video nyata
 ```
 
 ## Integrasi dengan tim lain
@@ -113,7 +113,7 @@ Lihat `docs/INTEGRATION.md`: kontrak event JSON, endpoint penerima contoh (Node.
 
 Riwayat `safety_alerts` dapat disimpan di Firebase (Firestore dan/atau Realtime Database) lewat Admin SDK; prosedur backfill event JSONL lama dan konfigurasi kredensial ada di `docs/FIREBASE_MIGRATION.md`. Tanpa Firebase, server tetap memakai `AlertStore` in-memory.
 
-Dashboard dilindungi login (peran `admin` dan `guru`) memakai cookie HttpOnly; SSE, stream kamera, dan seluruh API ikut terlindungi. **Sekarang aktif `AUTH_PROVIDER=firestore`**: seluruh akun Safety AI tersimpan di Firestore project `safety-ai-tkbf`, koleksi `auth_accounts` — tanpa SQLite dan tanpa backend SIA. Buat akun admin pertama dengan `python tools/create_admin.py --email admin@sekolah.id`. Halaman `/login` punya tombol **Daftar sebagai Guru**: akun guru baru menunggu verifikasi admin, lalu admin mengelolanya lewat halaman **Manajemen Akun** di sidebar dashboard. Admin utama (`admin@safety.ai.local`, dan `admin@safetyai.local` pada data lokal) sengaja disembunyikan dari aksi unverify/hapus; daftar ini bisa diubah lewat `AUTH_PROTECTED_EMAILS`. Mode SIA (API/Firestore/JWT) tetap tersedia setelah SIA di-deploy; lihat `docs/AUTH_SIA_SSO.md` dan `docs/AUTH_SHARED_DATABASE.md`.
+Dashboard dilindungi login (peran `admin` dan `guru`) memakai cookie HttpOnly; SSE, stream kamera, dan seluruh API ikut terlindungi. **Sekarang aktif `AUTH_PROVIDER=firestore`**: seluruh akun Safety AI tersimpan di Firestore project `safety-ai-tkbf`, koleksi `auth_accounts` — tanpa SQLite dan tanpa backend SIA. Buat akun admin pertama dengan `python tools/create_admin.py --email admin@sekolah.id`. Halaman `/login` punya tombol **Daftar sebagai Guru**: akun guru baru menunggu verifikasi admin, lalu admin mengelolanya lewat halaman **Manajemen Akun** pada drawer sidebar dashboard. Admin utama (`admin@safety.ai.local`, dan `admin@safetyai.local` pada data lokal) sengaja disembunyikan dari aksi unverify/hapus; daftar ini bisa diubah lewat `AUTH_PROTECTED_EMAILS`. Mode SIA (API/Firestore/JWT) tetap tersedia setelah SIA di-deploy; lihat `docs/AUTH_SIA_SSO.md` dan `docs/AUTH_SHARED_DATABASE.md`.
 
 ## Privasi
 

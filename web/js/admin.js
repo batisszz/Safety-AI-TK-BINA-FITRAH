@@ -167,12 +167,32 @@
     }
   }
 
-  // Dipakai tombol "Muat Ulang" di halaman akun.
+  function openAccountsModal() {
+    if (!isAdmin) {
+      setMessage("Hanya admin yang dapat menambah akun.");
+      return;
+    }
+    document.getElementById("modal-accounts")?.classList.add("open");
+    document.getElementById("admin-name")?.focus();
+  }
+
+  function closeAccountsModal() {
+    document.getElementById("modal-accounts")?.classList.remove("open");
+    form?.reset();
+  }
+
+  // Dipakai tombol di halaman akun & modal.
   window.loadAccounts = loadAccounts;
+  window.openAccountsModal = openAccountsModal;
+  window.closeAccountsModal = closeAccountsModal;
 
   document.addEventListener("DOMContentLoaded", () => {
     document.addEventListener("safety:viewchange", (event) => {
       if (event.detail && event.detail.view === "accounts") loadAccounts();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeAccountsModal();
     });
 
     refreshIdentity().then(() => {
@@ -207,13 +227,14 @@
             return;
           }
           form.reset();
+          closeAccountsModal();
           setMessage("Akun berhasil dibuat dan langsung aktif.", true);
           loadAccounts();
         } catch (e) {
           setMessage("Gagal membuat akun.");
         } finally {
           button.disabled = false;
-          button.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-users" /></svg> Tambah Akun';
+          button.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-users" /></svg> Simpan Akun';
         }
       });
     }
